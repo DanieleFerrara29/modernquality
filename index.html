@@ -884,7 +884,7 @@ tr.new-row{animation:rowIn .2s ease backwards;}   /* 34.4: finita l'animazione l
           <tr>
             <th>Nome e Cognome</th>
             <th>Ruolo</th>
-            <th>Laboratorio / Sezioni / Email</th>
+            <th>Laboratorio / Sezioni</th>
             <th>Password</th>
             <th>Ultimo accesso</th>
             <th>Stato</th>
@@ -927,7 +927,7 @@ tr.new-row{animation:rowIn .2s ease backwards;}   /* 34.4: finita l'animazione l
               <li>Vede <b>le sezioni che scegli tu</b> dal pulsante nella colonna <b>Laboratorio / Sezioni</b> (di base tutte)</li>
               <li>Nel Registro CLS <b>inserisce e modifica</b> come l'Admin</li>
               <li>Nelle <b>Opere</b> (se gli lasci la sezione) lavora come l'Admin</li>
-              <li>Nell'Interscambio ha <b>gli stessi permessi di ICM</b>; con la sua email (colonna <b>Email</b>) può ricevere le email automatiche, se la scegli in Interscambio → ⚙ Impostazioni</li>
+              <li>Nell'Interscambio ha <b>gli stessi permessi di ICM</b></li>
               <li><b>Non</b> vede il Pannello Admin</li>
             </ul>
           </div>
@@ -936,11 +936,11 @@ tr.new-row{animation:rowIn .2s ease backwards;}   /* 34.4: finita l'animazione l
             <ul>
               <li>Vede <b>solo l'Interscambio</b></li>
               <li>Firma, carica e commenta secondo i permessi delle cartelle</li>
-              <li>Riceve gli avvisi email che ICM decide di mandare (indirizzi nella colonna <b>Email</b>)</li>
+              <li>Vede le novità dell'Interscambio nella 🔔 campanella</li>
             </ul>
           </div>
         </div>
-        <div class="roles-note">Il ruolo si cambia dalla tendina <b>Ruolo</b> nella tabella qui sopra. Per il ruolo <b>Laboratorio</b> ricorda di assegnare anche il laboratorio nella colonna accanto (serve anche per la sua cartella nell'Interscambio); per un <b>Utente</b> nella stessa colonna scegli le sezioni. Sotto c'è l'<b>email</b> di ognuno, per gli avvisi dell'Interscambio. In alto a destra la 🔔 campanella mostra a ognuno le novità dell'Interscambio.</div>
+        <div class="roles-note">Il ruolo si cambia dalla tendina <b>Ruolo</b> nella tabella qui sopra. Per il ruolo <b>Laboratorio</b> ricorda di assegnare anche il laboratorio nella colonna accanto (serve anche per la sua cartella nell'Interscambio); per un <b>Utente</b> nella stessa colonna scegli le sezioni. In alto a destra la 🔔 campanella mostra a ognuno le novità dell'Interscambio.</div>
       </details>
 
       <!-- Aggiungi utente -->
@@ -990,7 +990,7 @@ tr.new-row{animation:rowIn .2s ease backwards;}   /* 34.4: finita l'animazione l
         <div id="add-user-err" style="font-size:11px;color:var(--red);display:none;"></div>
         <details style="margin-top:12px;">
           <summary style="cursor:pointer;font-size:11px;color:var(--orange);">⬆ Importa utenti da Excel (incolla)</summary>
-          <div style="font-size:11px;color:var(--muted);margin:6px 0;">Una riga per utente, con le colonne separate da TAB (come si incolla da Excel) o da <b>;</b> :<br><b>Nome · Cognome · Password · Ruolo · Laboratorio · Email</b><br>Ruolo: <i>utente</i>, <i>laboratorio</i>, <i>direzione</i> (Direzione Lavori, solo Interscambio) o <i>admin</i> (se vuoto = utente). Il Laboratorio serve solo per il ruolo laboratorio; l'Email per tutti (serve per gli avvisi dell'Interscambio; più indirizzi separati da virgola).</div>
+          <div style="font-size:11px;color:var(--muted);margin:6px 0;">Una riga per utente, con le colonne separate da TAB (come si incolla da Excel) o da <b>;</b> :<br><b>Nome · Cognome · Password · Ruolo · Laboratorio</b><br>Ruolo: <i>utente</i>, <i>laboratorio</i>, <i>direzione</i> (Direzione Lavori, solo Interscambio) o <i>admin</i> (se vuoto = utente). Il Laboratorio serve solo per il ruolo laboratorio.</div>
           <textarea id="bulk-users" rows="5" placeholder="Mario;Rossi;password1;laboratorio;Lab 1&#10;Anna;Bianchi;password2;utente&#10;Luca;Verdi;password3;admin" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--text);border-radius:6px;padding:8px;font-family:monospace;font-size:12px;resize:vertical;box-sizing:border-box;"></textarea>
           <button class="btn btn-blue btn-sm" id="btn-bulk-users" style="margin-top:6px;">Importa utenti</button>
           <div id="bulk-users-msg" style="font-size:11px;margin-top:6px;"></div>
@@ -18621,7 +18621,7 @@ setTool("erase");
 <script>
   /* ═══ NUMERO DI AGGIORNAMENTO DEL SITO ═══
      Per cambiarlo in futuro, modifica SOLO la riga qui sotto. */
-  window.APP_VERSION = 'Versione 37.4';
+  window.APP_VERSION = 'Versione 37.8';
   (function(){
     function apply(){ document.querySelectorAll('.app-ver').forEach(function(el){ el.textContent = window.APP_VERSION; }); }
     if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',apply);
@@ -21925,6 +21925,7 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
     }).catch(function(e){ if (w) try { w.close(); } catch(_){} avviso(e.message, 'error'); });
   }
   function scarica(f){
+    if (f.mimeType === CARTELLA) return scaricaZip([f]);   // 37.6: la cartella intera in uno ZIP
     if (st.srv) return scaricaSrv(f, false);
     if (/^application\/vnd\.google-apps\./.test(f.mimeType)) { window.open(f.webViewLink, '_blank', 'noopener'); return; }
     avviso('Scarico "' + f.name + '"…');
@@ -22056,7 +22057,8 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
      selezionati). Un'email per ogni utente DL scelto, con i soli file delle cartelle che quell'utente vede.
      34.3 · gli indirizzi di ogni utente DL si scrivono dove si definiscono gli utenti: Pannello Admin, tabella utenti
      (colonna Email), modulo «Aggiungi utente» e importazione. Restano su Drive (cartella tecnica), non su Supabase. */
-  function emailOk(){ return !!(st.srv && st.email && st.email.chiave); }
+  var EMAIL = false;   // 37.8: niente email nell'Interscambio (bastano cronologia, campanella e Telegram). true = come la 37.6
+  function emailOk(){ return EMAIL && !!(st.srv && st.email && st.email.chiave); }
   function emailErr(e){ var m = (e && e.message) || String(e || ''); return /azione sconosciuta/i.test(m) ? 'Per le email aggiorna la funzione «interscambio» su Supabase (passo 1 delle istruzioni di pubblicazione).' : m; }
   var EM_GUIDA = '<details class="ix-guida"><summary>Come collegare l\'email (una volta sola, circa 10 minuti)</summary><ol>'
     + '<li>In <b>console.cloud.google.com</b>, nel progetto del Drive: <b>API e servizi → Libreria → Gmail API → Abilita</b>.</li>'
@@ -22270,6 +22272,7 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
   }
   // dopo un caricamento: il pulsante per avvisare la DL dei file appena caricati (se l'amministratore lo vuole)
   function codaEmail(c){
+    if (!EMAIL) return '';   // 37.8
     if (st.ver && isAdmin()) { var cp = codaPronti(); return cp || ((st.pronti || []).some(function(x){ return x._inviato; }) ? '<span class="ix-nota ix-em-fatto">✓ Avviso inviato</span>' : ''); }   // 34.6: avviso pronto
     if (!emailOk()) return '';
     var da = c.filter(function(x){ return x.stato === 'ok' && x.fid && !x.avvisato; });
@@ -22362,7 +22365,7 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
     function prossimo(){
       if (i >= coda.length) {
         var fatti = coda.filter(function(c){ return c.stato === 'ok'; });
-        if (fatti.length) { if (isAdmin()) preparaAvvisi(fatti); else if (st.ver) srv('avvisa_icm', { ids: fatti.map(function(c){ return c.fid; }).filter(Boolean), sp: sp0 }).catch(function(){}); }   // 34.6
+        if (fatti.length && EMAIL) { if (isAdmin()) preparaAvvisi(fatti); else if (st.ver) srv('avvisa_icm', { ids: fatti.map(function(c){ return c.fid; }).filter(Boolean), sp: sp0 }).catch(function(){}); }   // 34.6
         if (fatti.length) notifica('carica', '📁 ' + nomeSpazio() + ' — ' + chiLabel() + ' ha caricato ' + fatti.length + ' file in «' + dove + '»:\n' + fatti.slice(0, 12).map(function(c){ return '• ' + c.nome + (c.sost ? ' (nuova versione)' : '') + (c.st ? ' — ' + STATI[c.st] : ''); }).join('\n') + (fatti.length > 12 ? '\n… e altri ' + (fatti.length - 12) : ''));
         aggiorna(); var ok = fatti.length; avviso(ok + ' file caricat' + (ok === 1 ? 'o' : 'i') + (ok < coda.length ? ', ' + (coda.length - ok) + ' non riuscit' + (coda.length - ok === 1 ? 'o' : 'i') : ''), ok === coda.length ? 'success' : 'error'); return; }
       var c = coda[i++]; c.stato = 'su'; disegnaCoda();
@@ -22536,7 +22539,7 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
   }
   // dopo un caricamento di ICM: l'avviso pronto compare subito sotto la coda
   function preparaAvvisi(fatti){
-    if (!st.ver || !isAdmin()) return;
+    if (!EMAIL || !st.ver || !isAdmin()) return;   // 37.8
     var ids = fatti.map(function(c){ return c.fid; }).filter(Boolean), sp0 = spazio(), r0 = st.root;
     if (!ids.length) return;
     srv('avvisi', { ids: ids }).then(function(r){
@@ -22550,7 +22553,7 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
   }
   // quanti avvisi aspettano «Invia» (pulsante «✉ Da inviare»)
   function contaAvvisi(){
-    if (!st.ver || !isAdmin() || !st.srv) return;
+    if (!EMAIL || !st.ver || !isAdmin() || !st.srv) return;   // 37.8
     var sp0 = spazio();
     srv('avvisi', { conta: 1 }).then(function(r){ if (spazio() !== sp0) return; st.avvisiN = r.n || 0; var b = $('ix-avvisi-n'); if (b) { b.textContent = st.avvisiN; b.parentNode.hidden = !st.avvisiN; } }).catch(function(){});
   }
@@ -23115,7 +23118,7 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
       + '<div class="ix-fchips" role="group" aria-label="Filtra per stato">' + chips + '</div>'
       + (ns ? '<div class="ix-selbar"><b>' + ns + ' selezionat' + (ns === 1 ? 'o' : 'i') + '</b>'
         + (adm ? '<button class="ix-btn" data-mass="icm1">✓ Firma ICM</button><button class="ix-btn" data-mass="icm0">✗ Togli ICM</button>' : '')
-        + (puo(2) ? '<button class="ix-btn" data-mass="dl1">✓ Firma DL</button><button class="ix-btn" data-mass="dl0">✗ Togli DL</button>' : '') + (emailOk() ? '<button class="ix-btn" id="ix-sel-email">✉ Email alla DL</button>' : '') + '<button class="ix-link" id="ix-desel">Deseleziona</button></div>' : '')
+        + (puo(2) ? '<button class="ix-btn" data-mass="dl1">✓ Firma DL</button><button class="ix-btn" data-mass="dl0">✗ Togli DL</button>' : '') + (emailOk() ? '<button class="ix-btn" id="ix-sel-email">✉ Email alla DL</button>' : '') + '<button class="ix-btn" id="ix-sel-zip">⬇ Scarica' + (ns > 1 ? ' (ZIP)' : '') + '</button><button class="ix-link" id="ix-desel">Deseleziona</button></div>' : '')   // 37.6
       + '</div>';
   }
   // finestra di caricamento: stato obbligatorio per ogni file (anche n file insieme)
@@ -23566,8 +23569,8 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
             + '<div class="ix-row"><button class="ix-btn" id="ix-n-salva">Salva notifiche</button></div></div>'
             + '<div class="ix-notif"><b>🗂 Cronologia su Google Drive</b><span class="ix-nota">Caricamenti, firme e cambi di stato si registrano in una cartella tecnica del tuo Drive («Modern Quality · cronologia Interscambio (non toccare)»), non su Supabase. Il committente non la vede.</span>'
             + '<div class="ix-row"><button class="ix-btn" id="ix-cron-info">Controlla la vecchia cronologia su Supabase</button></div><div id="ix-cron-esito" class="ix-nota"></div></div>'
-            + (st.email !== null ? '<div class="ix-notif ix-em-imp"><b>✉ Email alla Direzione Lavori e ai laboratori</b><span class="ix-nota">Avvisi che mandi tu, quando vuoi, dal tuo account Google agli indirizzi di ogni utente: ognuno riceve solo i file delle cartelle che vede.</span><div id="ix-em-c" class="ix-em-c"></div></div>' : '')
-            + (st.email && st.ver ? '<div class="ix-notif ix-av-imp"><b>🔔 Avvisi intelligenti</b><span class="ix-nota">Quando carichi tu, l\'avviso per la DL o per il laboratorio è pronto subito e parte solo quando premi «Invia». Quando caricano loro (o scrivono una nota, o firmano) ICM riceve un\'email automatica. Chi avvisare si sceglie in ogni cartella con 🔔 Avvisi (vale anche per le sottocartelle) e con i gruppi.</span><div id="ix-av-c" class="ix-em-c"></div></div>' : ''); })() : '')
+            + (EMAIL && st.email !== null ? '<div class="ix-notif ix-em-imp"><b>✉ Email alla Direzione Lavori e ai laboratori</b><span class="ix-nota">Avvisi che mandi tu, quando vuoi, dal tuo account Google agli indirizzi di ogni utente: ognuno riceve solo i file delle cartelle che vede.</span><div id="ix-em-c" class="ix-em-c"></div></div>' : '')
+            + (EMAIL && st.email && st.ver ? '<div class="ix-notif ix-av-imp"><b>🔔 Avvisi intelligenti</b><span class="ix-nota">Quando carichi tu, l\'avviso per la DL o per il laboratorio è pronto subito e parte solo quando premi «Invia». Quando caricano loro (o scrivono una nota, o firmano) ICM riceve un\'email automatica. Chi avvisare si sceglie in ogni cartella con 🔔 Avvisi (vale anche per le sottocartelle) e con i gruppi.</span><div id="ix-av-c" class="ix-em-c"></div></div>' : ''); })() : '')
       + (DEF.server ? '<p class="ix-nota">' + (st.srv ? '✓ Modalità sito attiva: Admin e Direzione Lavori entrano con l\'utente del sito, senza account Google.' : 'Modalità sito (Direzione Lavori senza account Google) non ancora attiva: si entra con Google.') + '</p>' : '')
       + '<div class="ix-row"><button class="ix-btn pri" id="ix-salva">Salva</button>' + (connesso && !st.srv ? '<button class="ix-btn" id="ix-esci">Scollega Google</button>' : '') + '</div>'
       + '<details class="ix-guida"><summary>Come ottenere l\'ID client (una volta sola, circa 15 minuti)</summary><ol>'
@@ -23590,25 +23593,25 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
         + '<nav class="ix-path" aria-label="Percorso">' + st.percorso.map(function(p, i){ return '<button class="ix-bc" data-i="' + i + '" data-drop="' + esc(p.id) + '">' + (i === 0 ? '🏠 ' : '') + esc(p.nome) + '</button>'; }).join('<span class="ix-sep">›</span>') + '</nav>'
         + '<div class="ix-azioni">' + (puo(2) ? '<button class="ix-btn pri" id="ix-up">⬆ Carica file</button>' : '') + (CARTELLE_OK && puo(2) ? '<button class="ix-btn" id="ix-updir">📁 Carica cartella</button>' : '') + (puo(2) ? '<button class="ix-btn" id="ix-new">＋ Nuova cartella</button>' : '')
           + (st.srv && adm ? '<button class="ix-btn" id="ix-perm" title="Chi può fare cosa in questa cartella">🔒 Permessi</button>' : '')
-          + (st.srv && adm && st.ver ? '<button class="ix-btn" id="ix-regola" title="Chi avvisare per questa cartella (vale anche per le sottocartelle)">🔔 Avvisi</button><button class="ix-btn ix-avn" id="ix-avvisi" title="Avvisi pronti, da inviare"' + (st.avvisiN ? '' : ' hidden') + '>✉ Da inviare <span class="ix-badge" id="ix-avvisi-n">' + st.avvisiN + '</span></button>' : '')
+          + (EMAIL && st.srv && adm && st.ver ? '<button class="ix-btn" id="ix-regola" title="Chi avvisare per questa cartella (vale anche per le sottocartelle)">🔔 Avvisi</button><button class="ix-btn ix-avn" id="ix-avvisi" title="Avvisi pronti, da inviare"' + (st.avvisiN ? '' : ' hidden') + '>✉ Da inviare <span class="ix-badge" id="ix-avvisi-n">' + st.avvisiN + '</span></button>' : '')
           + (st.srv && !adm && st.perm ? '<span class="ix-perm-badge lv' + st.perm.liv + '" title="Il tuo permesso in questa cartella">🔒 ' + esc(st.perm.nome) + '</span>' : '') + '<button class="ix-btn" id="ix-ref" title="Aggiorna">⟳</button>' + (st.srv ? '<button class="ix-btn" id="ix-cal" title="Calendario e recap">📅 Calendario' + (st.novita ? ' <span class="ix-badge">' + st.novita + '</span>' : '') + '</button>' : '') + (adm && st.srv ? '<button class="ix-btn" id="ix-spazio" title="Spazio su Google Drive">💾 Spazio</button>' : '') + '' + (adm ? '<a class="ix-btn" id="ix-drive" target="_blank" rel="noopener" href="https://drive.google.com/drive/folders/' + esc(st.cur) + '">Apri in Drive ↗</a>' : '') + '</div>'
         + '<input type="file" id="ix-file" multiple hidden>' + (CARTELLE_OK ? '<input type="file" id="ix-dir" webkitdirectory multiple hidden>' : '') + '</div>'
         + '<div class="ix-tools">' + (function(){ var n = st.voci.filter(function(x){ return +((x.appProperties || {}).mq_nda || 0) > 0; }).length; if (!n && st.soloNda) st.soloNda = false; return n ? '<button class="ix-btn ix-nda-f' + (st.soloNda ? ' att' : '') + '" id="ix-nda-f" aria-pressed="' + !!st.soloNda + '" title="Mostra solo i file con note da correggere">⚠ Da correggere (' + n + ')</button>' : ''; })() + '<input id="ix-cerca" type="search" placeholder="Cerca in questa cartella…" value="' + esc(st.filtro) + '"><label class="ix-ordl">Ordina <select id="ix-ord"><option value="nome"' + (st.ord === 'nome' ? ' selected' : '') + '>per nome</option><option value="data"' + (st.ord === 'data' ? ' selected' : '') + '>più recenti</option></select></label></div>'
         + (st.errore ? '<div class="ix-err">' + esc(st.errore) + '</div>' : '')
         + barraMancano() + '<div id="ix-coda"></div>'
-        + barraFlusso(v)
-        + '<div class="ix-lista' + (flOn() ? ' fl' : '') + '" id="ix-lista">' + (flOn() && !st.occupato && v.some(function(x){ return x.mimeType !== CARTELLA; }) ? '<label class="ix-intest"><input type="checkbox" id="ix-selall"' + (v.filter(function(x){ return x.mimeType !== CARTELLA; }).every(function(x){ return st.sel[x.id]; }) ? ' checked' : '') + '> Seleziona tutti i file visibili</label>' : '') + (st.occupato ? '<div class="ix-vuoto">Caricamento…</div>' : (v.length ? v.map(function(f, i){
+        + barraFlusso(v) + barraSel()
+        + '<div class="ix-lista sc' + (flOn() ? ' fl' : '') + '" id="ix-lista">' + (function(){ var t = daSelTutti(v); return !st.occupato && t.length ? '<label class="ix-intest"><input type="checkbox" id="ix-selall"' + (t.every(function(x){ return st.sel[x.id]; }) ? ' checked' : '') + '> ' + (t.length < v.length ? 'Seleziona tutti i file visibili' : 'Seleziona tutto quello che vedi (file e cartelle)') + '</label>' : ''; })() + (st.occupato ? '<div class="ix-vuoto">Caricamento…</div>' : (v.length ? v.map(function(f, i){
             var c = f.mimeType === CARTELLA, cap = f.capabilities || {};
             var fo = flOn(), ap = f.appProperties || {};
-            return '<div class="ix-riga' + (c ? ' cart' : '') + (fo && st.sel[f.id] ? ' sel' : '') + '" data-i="' + i + '" draggable="' + (cap.canMoveItemWithinDrive === false || !puo(3) ? 'false' : 'true') + '"' + (c ? ' data-drop="' + esc(f.id) + '"' : '') + '>'
-              + (fo ? (c ? '<span class="ix-chk"></span>' : '<label class="ix-chk"><input type="checkbox" data-sel="' + esc(f.id) + '"' + (st.sel[f.id] ? ' checked' : '') + ' aria-label="Seleziona ' + esc(f.name) + '"></label>') : '')
+            return '<div class="ix-riga' + (c ? ' cart' : '') + (st.sel[f.id] ? ' sel' : '') + '" data-i="' + i + '" draggable="' + (cap.canMoveItemWithinDrive === false || !puo(3) ? 'false' : 'true') + '"' + (c ? ' data-drop="' + esc(f.id) + '"' : '') + '>'
+              + '<label class="ix-chk"><input type="checkbox" data-sel="' + esc(f.id) + '"' + (st.sel[f.id] ? ' checked' : '') + ' aria-label="Seleziona ' + esc(f.name) + '"></label>'   // 37.6: anche le cartelle, sempre
               + '<button class="ix-nome" data-act="apri" title="' + (c ? 'Apri la cartella' : st.srv ? 'Anteprima e note' : 'Apri il file in Drive') + '"><span class="ix-ico">' + icona(f) + '</span><span class="ix-n">' + esc(f.name) + '</span></button>'
               + (fo ? (c ? '<span class="ix-stato"></span>' : '<span class="ix-stato">' + chip(statoF(f)) + firmaBtn(f, 'icm') + firmaBtn(f, 'dl') + '</span>') : '')
               + '<span class="ix-meta" title="Ultima modifica">' + esc(quando(f.modifiedTime)) + (autore(f) ? ' · ' + esc(autore(f)) : '') + (c ? '' : (f.size ? ' · ' + dimensione(f.size) : '')) + (fo && !c && ap.mq_st_il ? ' · stato dal ' + dataCorta(ap.mq_st_il) : '') + '</span>'
               + '<span class="ix-act">' + (!c && +(ap.mq_nda || 0) > 0 ? '<button class="ix-nda" data-act="scheda" title="Note da correggere aperte: apri per vederle">⚠ ' + (+ap.mq_nda) + '</button>' : '')
               + (c || !st.srv ? '' : '<button class="ix-ib" data-act="scheda" title="Anteprima e note" aria-label="Anteprima e note">👁</button>')
               + (c || !emailOk() ? '' : '<button class="ix-ib ix-ib-em" data-act="email" title="Avvisa via email" aria-label="Avvisa via email">✉</button>')
-              + (c ? '' : '<button class="ix-ib" data-act="scarica" title="Scarica" aria-label="Scarica">⬇</button>')
+              + '<button class="ix-ib" data-act="scarica" title="' + (c ? 'Scarica la cartella (ZIP)' : 'Scarica') + '" aria-label="' + (c ? 'Scarica la cartella' : 'Scarica') + '">⬇</button>'   // 37.6: anche la cartella intera
               + (cap.canRename === false || !puo(3) ? '' : '<button class="ix-ib" data-act="rinomina" title="Rinomina" aria-label="Rinomina">✎</button>')
               + (cap.canMoveItemWithinDrive === false || !puo(3) ? '' : '<button class="ix-ib" data-act="sposta" title="Sposta in…" aria-label="Sposta">⇄</button>')
               + (cap.canTrash === false || !puo(4) ? '' : '<button class="ix-ib del" data-act="elimina" title="Sposta nel cestino" aria-label="Elimina">🗑</button>') + '</span></div>';
@@ -23659,10 +23662,12 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
     if ((b = $('ix-fl-togli'))) b.onclick = function(){ impostaFlusso(''); };
     if ((b = $('ix-fl-eredita'))) b.onclick = function(){ impostaFlusso(''); };
     if ((b = $('ix-desel'))) b.onclick = function(){ st.sel = {}; disegna(); };
-    if ((b = $('ix-selall'))) b.onchange = function(){ var on = this.checked; ordinate().forEach(function(x){ if (x.mimeType !== CARTELLA) st.sel[x.id] = on; }); disegna(); };
+    if ((b = $('ix-selall'))) b.onchange = function(){ var on = this.checked; daSelTutti(ordinate()).forEach(function(x){ st.sel[x.id] = on; }); disegna(); };   // 37.6: file e cartelle (col filtro per stato: solo i file)
+    if ((b = $('ix-sel-zip'))) b.onclick = function(){ scaricaZip(selezionati()); };
     document.querySelectorAll('#ix-box [data-fs]').forEach(function(x){ x.onclick = function(){ st.fStato = x.dataset.fs; st.sel = {}; disegna(); }; });
     document.querySelectorAll('#ix-box [data-mass]').forEach(function(x){ x.onclick = function(){
-      var ids = Object.keys(st.sel).filter(function(k){ return st.sel[k]; }), m = x.dataset.mass;
+      var ids = Object.keys(st.sel).filter(function(k){ return st.sel[k] && st.voci.some(function(v){ return v.id === k && v.mimeType !== CARTELLA; }); }), m = x.dataset.mass;   // 37.6: le firme solo sui file
+      if (!ids.length) { avviso('Le firme si mettono sui file: spunta dei file.', 'info'); return; }
       cambiaStato(ids, m.slice(0, -1), m.slice(-1) === '1'); }; });
     document.querySelectorAll('#ix-box .ix-path .ix-bc').forEach(function(x){ x.onclick = function(){ var p = st.percorso[+x.dataset.i]; st.filtro = ''; apri(p.id, p.nome); }; });
     var v = ordinate();
@@ -23746,7 +23751,158 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
       return (r.eventi || []).filter(function(e){ return e.utente !== u.nome; }).length;
     });
   }
-  window.MQInterscambio = { apri: avvia, utente: utente, mostra: mostra, novita: novitaHome, _st: st, _caricaVoci: caricaVoci, email: emailApi, campanella: { conta: cpConta, apri: cpApri, chiudi: cpChiudi, _cp: CP } };
+  /* ---------- 37.6 · SCARICARE PIÙ FILE O INTERE CARTELLE: un file ZIP ----------
+     Si spuntano file e cartelle (anche «Seleziona tutto») e «⬇ Scarica»; il ⬇ di una cartella la scarica intera. Il sito
+     legge le sottocartelle (solo quelle che l'utente vede: lo decide la funzione, come per la lista), scarica i file uno per
+     uno come il ⬇ di un file (tre alla volta) e li mette in uno ZIP con le stesse cartelle. I documenti Google diventano
+     Word / Excel / PowerPoint (gli altri PDF), come nel download di un file. Niente su Supabase: è solo lettura. */
+  var ZIP_MAX = 1.5 * 1073741824, ZIP_CHIEDI = 300 * 1048576, ZIP_INSIEME = 3;
+  var ESP = { 'application/vnd.google-apps.document': ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.docx'],
+    'application/vnd.google-apps.spreadsheet': ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '.xlsx'],
+    'application/vnd.google-apps.presentation': ['application/vnd.openxmlformats-officedocument.presentationml.presentation', '.pptx'] };
+  function selezionati(){ return st.voci.filter(function(x){ return st.sel[x.id]; }); }
+  function daSelTutti(v){ var soloFile = flOn() && st.fStato !== 'tutti'; return v.filter(function(x){ return !soloFile || x.mimeType !== CARTELLA; }); }   // col filtro per stato del flusso firme: solo i file, come prima
+  function barraSel(){   // fuori dal flusso firme (che ha la sua barra): quanti sono scelti, «Scarica», «Deseleziona»
+    if (st.srv && spazio() !== 'lab' && flOn()) return '';
+    var l = selezionati(), ns = l.length; if (!ns) return '';
+    var nc = l.filter(function(x){ return x.mimeType === CARTELLA; }).length;
+    return '<div class="ix-selbar ix-selbar-dl"><b>' + ns + ' selezionat' + (ns === 1 ? 'o' : 'i') + '</b>' + (nc ? '<span class="ix-nota">' + nc + (nc === 1 ? ' cartella' : ' cartelle') + ' con tutto il contenuto</span>' : '')
+      + '<button class="ix-btn pri" id="ix-sel-zip">⬇ Scarica' + (ns > 1 || nc ? ' (ZIP)' : '') + '</button><button class="ix-link" id="ix-desel">Deseleziona</button></div>';
+  }
+  var CRC_T = null;
+  function crcTab(){ if (CRC_T) return CRC_T; CRC_T = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC_T[n] = c >>> 0; } return CRC_T; }
+  function crc32(blob){   // a pezzi da 4 MB, lasciando respirare la pagina
+    var T = crcTab(), c = 0xFFFFFFFF, pos = 0, P = 4194304;
+    return new Promise(function(ok, ko){
+      var giro = function(){
+        if (pos >= blob.size) return ok((c ^ 0xFFFFFFFF) >>> 0);
+        blob.slice(pos, pos + P).arrayBuffer().then(function(ab){
+          var u = new Uint8Array(ab); for (var i = 0; i < u.length; i++) c = T[(c ^ u[i]) & 0xFF] ^ (c >>> 8);
+          pos += P; setTimeout(giro, 0);
+        }, ko);
+      };
+      giro();
+    });
+  }
+  function dosData(iso){
+    var d = iso ? new Date(iso) : new Date(); if (isNaN(d) || d.getFullYear() < 1980) d = new Date();
+    return { t: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), d: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() };
+  }
+  function zipBlob(voci){   // voci: { nome, blob (null = cartella), crc, quando } → lo ZIP (senza compressione: PDF e foto sono già compressi)
+    var enc = new TextEncoder(), parti = [], centro = [], off = 0, cdim = 0;
+    voci.forEach(function(v){
+      var nm = enc.encode(v.nome), dir = !v.blob, dim = dir ? 0 : v.blob.size, t = dosData(v.quando);
+      var h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, t.t, true); h.setUint16(12, t.d, true);
+      h.setUint32(14, v.crc || 0, true); h.setUint32(18, dim, true); h.setUint32(22, dim, true); h.setUint16(26, nm.length, true); h.setUint16(28, 0, true);
+      parti.push(h.buffer, nm); if (!dir) parti.push(v.blob);
+      var c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true); c.setUint16(12, t.t, true); c.setUint16(14, t.d, true);
+      c.setUint32(16, v.crc || 0, true); c.setUint32(20, dim, true); c.setUint32(24, dim, true); c.setUint16(28, nm.length, true); c.setUint16(30, 0, true); c.setUint16(32, 0, true);
+      c.setUint16(34, 0, true); c.setUint16(36, 0, true); c.setUint32(38, dir ? 0x10 : 0, true); c.setUint32(42, off, true);
+      centro.push(c.buffer, nm); cdim += 46 + nm.length;
+      off += 30 + nm.length + dim;
+    });
+    var e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, voci.length, true); e.setUint16(10, voci.length, true); e.setUint32(12, cdim, true); e.setUint32(16, off, true);
+    return new Blob(parti.concat(centro, [e.buffer]), { type: 'application/zip' });
+  }
+  function nomePulito(s){ return String(s == null ? '' : s).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g, '_').replace(/[. ]+$/, '').trim() || 'senza nome'; }
+  function nomeEsportato(f){ var e = /^application\/vnd\.google-apps\./.test(f.mimeType || '') ? (ESP[f.mimeType] || ['application/pdf', '.pdf']) : null; return e && !String(f.name).toLowerCase().endsWith(e[1]) ? f.name + e[1] : f.name; }
+  // file e cartelle scelti → l'elenco di quello che va nello ZIP, con i percorsi (le sottocartelle si leggono come la lista)
+  function raccogli(items, z){
+    var voci = [], usati = {};
+    var libero = function(dir, nome){
+      var k = (dir + nome).toLowerCase(); if (!usati[k]) { usati[k] = 1; return nome; }
+      var m = /^(.*?)(\.[^.]{1,8})?$/.exec(nome);
+      for (var i = 2; ; i++) { var n2 = m[1] + ' (' + i + ')' + (m[2] || ''); if (!usati[(dir + n2).toLowerCase()]) { usati[(dir + n2).toLowerCase()] = 1; return n2; } }
+    };
+    var visita = function(f, dir, prof){
+      if (z.annulla) return Promise.resolve();
+      if (f.mimeType === CARTELLA) {
+        if (prof > 30) return Promise.resolve();
+        var d = dir + libero(dir, nomePulito(f.name)) + '/';
+        voci.push({ nome: d, blob: null, quando: f.modifiedTime }); z.cartelle++; z.passo('Leggo le cartelle… ' + z.cartelle);
+        return elenco(f.id).then(function(l){ return l.reduce(function(p, x){ return p.then(function(){ return visita(x, d, prof + 1); }); }, Promise.resolve()); });
+      }
+      voci.push({ f: f, nome: dir + libero(dir, nomePulito(nomeEsportato(f))), quando: f.modifiedTime }); z.tot += +f.size || 0; z.n++;
+      return Promise.resolve();
+    };
+    return items.reduce(function(p, f){ return p.then(function(){ return visita(f, '', 0); }); }, Promise.resolve()).then(function(){ return voci; });
+  }
+  function scaricaBlob(f){
+    if (st.srv) return srv('scarica', { id: f.id }, true).then(function(r){ return r.blob(); });
+    var g = /^application\/vnd\.google-apps\./.test(f.mimeType || ''), e = ESP[f.mimeType] || ['application/pdf', '.pdf'];
+    return (st.token && st.scade > Date.now() + 30000 ? Promise.resolve() : chiediToken(true)).then(function(){
+      return fetch(API + '/files/' + f.id + (g ? '/export?mimeType=' + encodeURIComponent(e[0]) : '?alt=media&' + DR), { headers: { Authorization: 'Bearer ' + st.token } });
+    }).then(function(r){ if (!r.ok) throw new Error('Download non riuscito (' + r.status + ')'); return r.blob(); });
+  }
+  function salvaBlob(b, nome){ var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 8000); }
+  function scaricaZip(items){
+    items = (items || []).filter(Boolean);
+    if (!items.length) { avviso('Spunta prima i file o le cartelle da scaricare.', 'info'); return; }
+    if (items.length === 1 && items[0].mimeType !== CARTELLA) return scarica(items[0]);   // un file solo: come sempre, senza ZIP
+    var dove = (st.percorso[st.percorso.length - 1] || {}).nome || 'Interscambio';
+    var nomeZip = nomePulito(items.length === 1 ? items[0].name : dove) + '.zip';
+    var box = document.createElement('div'); box.className = 'ix-modale'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Scarico ' + nomeZip);
+    box.innerHTML = '<div class="ix-mod-card ix-zip"><div class="ix-mod-t">⬇ ' + esc(nomeZip) + '</div><div class="ix-zip-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>'
+      + '<div class="ix-zip-t" aria-live="polite">Preparo l\'elenco…</div><div class="ix-mod-act"><button class="ix-btn" data-z="no">Annulla</button></div></div>';
+    document.body.appendChild(box);
+    var t = box.querySelector('.ix-zip-t'), bar = box.querySelector('.ix-zip-bar'), act = box.querySelector('.ix-mod-act');
+    var z = { annulla: false, cartelle: 0, n: 0, tot: 0, fatti: 0, byte: 0, errori: [] };
+    z.passo = function(testo, pc){ t.textContent = testo; if (pc != null) { bar.firstChild.style.width = Math.max(0, Math.min(100, pc)) + '%'; bar.setAttribute('aria-valuenow', Math.round(pc)); } };
+    var chiudi = function(){ box.remove(); document.removeEventListener('keydown', tasti); };
+    var tasti = function(e){ if (e.key === 'Escape') { z.annulla = true; chiudi(); avviso('Download annullato.', 'info'); } };
+    document.addEventListener('keydown', tasti);
+    act.querySelector('[data-z="no"]').onclick = function(){ z.annulla = true; chiudi(); avviso('Download annullato.', 'info'); };
+    var parti = function(){ return z.n + ' file' + (z.tot ? ' · ' + dimensione(z.tot) : ''); };
+    raccogli(items, z).then(function(voci){
+      if (z.annulla) return;
+      var file = voci.filter(function(v){ return v.f; });
+      if (!file.length) { chiudi(); avviso('Non ci sono file da scaricare' + (z.cartelle ? ' (le cartelle sono vuote).' : '.'), 'info'); return; }
+      if (z.tot > ZIP_MAX) { z.passo('È troppo grande per scaricarlo in una volta dal sito (' + parti() + '): scarica le sottocartelle una alla volta, oppure «Apri in Drive» e scaricala da lì.', 0); act.querySelector('[data-z="no"]').textContent = 'Chiudi'; return; }
+      var via = function(){
+        z.passo('Scarico ' + parti() + '…', 1);
+        var lista = file.slice(), attivi = 0, i = 0;
+        return new Promise(function(ok){
+          var giro = function(){
+            if (z.annulla) return ok();
+            if (i >= lista.length && !attivi) return ok();
+            while (attivi < ZIP_INSIEME && i < lista.length) (function(v){
+              attivi++;
+              scaricaBlob(v.f).then(function(b){ v.blob = b; return crc32(b).then(function(c){ v.crc = c; }); })
+                .catch(function(e){ v.blob = null; v.errore = (e && e.message) || 'errore'; z.errori.push(v); })
+                .then(function(){ attivi--; z.fatti++; z.byte += v.blob ? v.blob.size : 0;
+                  z.passo('Scaricati ' + z.fatti + ' di ' + file.length + ' file' + (z.tot ? ' · ' + dimensione(z.byte) + ' di ' + dimensione(z.tot) : ''), 2 + 96 * z.fatti / file.length); giro(); });
+            })(lista[i++]);
+          };
+          giro();
+        }).then(function(){
+          if (z.annulla) return;
+          var buone = voci.filter(function(v){ return !v.f || v.blob; });
+          if (z.errori.length) buone.push({ nome: 'LEGGIMI - file non scaricati.txt', blob: new Blob(['File non scaricati (riprova uno per uno dal sito):\r\n\r\n' + z.errori.map(function(v){ return '- ' + v.nome + ': ' + v.errore; }).join('\r\n') + '\r\n'], { type: 'text/plain' }), quando: new Date().toISOString() });
+          var fine = buone.filter(function(v){ return v.blob && !v.crc && v.crc !== 0; });
+          return fine.reduce(function(p, v){ return p.then(function(){ return crc32(v.blob).then(function(c){ v.crc = c; }); }); }, Promise.resolve()).then(function(){
+            if (z.annulla) return;
+            z.passo('Preparo lo ZIP…', 99);
+            salvaBlob(zipBlob(buone), nomeZip); chiudi();
+            var ok = file.length - z.errori.length;
+            if (z.errori.length) avviso(ok + ' file scaricati in «' + nomeZip + '»; ' + z.errori.length + ' non riusciti (sono elencati nel file LEGGIMI dentro lo ZIP).', 'error');
+            else avviso('Scaricato «' + nomeZip + '»: ' + ok + ' file' + (z.tot ? ' (' + dimensione(z.byte) + ')' : '') + '.', 'success');
+            try { if (window.MQInterscambio) window.MQInterscambio._zip = { nome: nomeZip, voci: buone.map(function(v){ return v.nome; }), errori: z.errori.length }; } catch(e){}
+          });
+        });
+      };
+      if (z.tot > ZIP_CHIEDI || file.length > 400) {   // grande: prima chiedo
+        z.passo(parti() + (z.cartelle ? ' in ' + z.cartelle + (z.cartelle === 1 ? ' cartella' : ' cartelle') : '') + ': ci vorrà un po\'. Scarico lo ZIP?', 0);
+        var si = document.createElement('button'); si.className = 'ix-btn pri'; si.textContent = '⬇ Scarica lo ZIP'; act.appendChild(si);
+        si.onclick = function(){ si.remove(); via(); };
+        return;
+      }
+      return via();
+    }).catch(function(e){ if (z.annulla) return; chiudi(); avviso((e && e.message) || 'Download non riuscito.', 'error'); });
+  }
+  window.MQInterscambio = { apri: avvia, utente: utente, mostra: mostra, novita: novitaHome, _st: st, _caricaVoci: caricaVoci, email: EMAIL ? emailApi : null, campanella: { conta: cpConta, apri: cpApri, chiudi: cpChiudi, _cp: CP } };
   try { cpAvvia(); } catch(e){ console.warn('campanella', e); }   // 34.7
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', avvia); else avvia();
 })();
@@ -28615,6 +28771,21 @@ button.ol-tki{cursor:pointer;} button.ol-tki:hover{border-color:rgba(var(--ol-rg
 .ol-pm-d .tbx{fill:#6b7a8f;stroke:#0b1018;stroke-width:.8;pointer-events:none;} .ol-pm-d .tbo{fill:#0b1018;stroke:#8fc0f0;stroke-width:1.2;pointer-events:none;}
 .ol-leg i.pm-tb{background:#0b1018;border:3px solid #6b7a8f;box-sizing:border-box;}
 .ol-leg i.pm-q{background:linear-gradient(#9db7cf,#9db7cf) center/100% 2px no-repeat;border-left:2px solid #9db7cf;border-right:2px solid #9db7cf;box-sizing:border-box;}
+/* 37.5 · tabella: i filtri come Excel (▾ nel titolo), la colonna intera dal titolo, «Riempi…» */
+.ol-t thead th[data-c]{padding-right:22px;cursor:pointer;-webkit-hyphens:auto;hyphens:auto;overflow-wrap:anywhere;} .ol-t thead th[data-c]:hover{background:#18212e;}
+.ol-t .ol-fb{all:unset;position:absolute;right:3px;bottom:5px;width:17px;height:17px;display:grid;place-items:center;border-radius:5px;color:#6f8197;cursor:pointer;box-sizing:border-box;}
+.ol-t .ol-fb:hover{background:rgba(255,255,255,.08);color:#cfe0f2;} .ol-t .ol-fb:focus-visible{outline:2px solid #46c7ba;}
+.ol-t .ol-fb.on{background:#38b2a6;color:#04201d;} .ol-t thead th:has(.ol-fb.on){color:#9fe8de;}
+.ol-gflt{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 6px 4px 10px;border-radius:9px;background:rgba(56,178,166,.14);border:1px solid rgba(56,178,166,.45);color:#bff0ea;font-family:var(--ui);}
+.ol-gflt b{color:#e9fffb;}
+.ol-flt input[type=search]{width:100%;box-sizing:border-box;margin-bottom:8px;}
+.ol-flt label{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--border2,#1d2532);font:500 13px var(--dati);cursor:pointer;}
+.ol-flt label[hidden]{display:none;} .ol-flt label small{margin-left:auto;font:600 11px var(--dati);color:var(--muted);}
+.ol-flt label.tutti{font-family:var(--ui);border-bottom:1px solid var(--border,#2a3646);}
+.ol-flt input[type=checkbox]{width:18px;height:18px;accent-color:#38b2a6;flex:none;margin:0;}
+.ol-flt .vu{color:var(--muted);font-style:italic;font-family:var(--ui);}
+.ol-flt-l{max-height:min(46vh,380px);overflow:auto;margin-bottom:8px;}
+@media (max-width:560px){ .ol-t .ol-fb{width:22px;height:22px;right:2px;bottom:3px;} .ol-t thead th[data-c]{padding-right:28px;} }
 </style>
 <script id="mq-opere-3d">
 /* 34.8 · OPERE LINEARI — plastico 3D (Three.js r128, la stessa libreria della Home, caricata solo quando serve).
@@ -29103,7 +29274,7 @@ window.MQOpere3D = (function(){
   var C_NOTE = { k:'note', t:'Note', ty:'tx', w:170, x:['note','osservazioni','nota'] };
   var COL = {
     muro: [C_TRATTO, C_PKI, C_PKF,
-      { k:'concio', t:'Concio', ty:'tx', w:64, x:['concio','n concio','conci','concio n'] },
+      { k:'concio', t:'Concio', ty:'tx', w:76, x:['concio','n concio','conci','concio n'] },   // 37.5: col ▾ del filtro ci sta il titolo
       { k:'L', t:'L concio [m]', ty:'n', dec:2, w:80, x:['l concio','lunghezza concio','l','lunghezza'] },
       { k:'_Lt', t:'Lungh. tratta [m]', ty:'calc', dec:2, w:88, x:['lunghezza tratta','lunghezza tratto','l tratta','l tratto'] },
       { k:'h', t:'h muro [m]', ty:'n', dec:2, w:76, x:['h muro','altezza muro','h','altezza'] },
@@ -30368,10 +30539,12 @@ window.MQOpere3D = (function(){
       + '<button type="button" class="ol-b picc" data-g="sopra">Inserisci sopra</button>'
       + '<button type="button" class="ol-b picc" data-g="dup">Duplica</button>'
       + '<button type="button" class="ol-b picc" data-g="scheda">✎ Scheda</button>'
+      + '<button type="button" class="ol-b picc" data-g="filtra" title="Filtra la colonna della cella scelta (o tocca ▾ nel titolo della colonna)">⏷ Filtra</button>'   // 37.5
+      + '<button type="button" class="ol-b picc" data-g="riempi" title="Lo stesso valore in tutte le celle scelte">Riempi…</button>'
       + '<button type="button" class="ol-b picc peric" data-g="togli">Elimina</button>'
       + (reg(op) ? '' : op.tipo === 'viadotto' ? '<button type="button" class="ol-b picc" data-g="genera">Crea dai sostegni…</button>' : '<button type="button" class="ol-b picc" data-g="genera">Genera ' + esc(T.righe) + '…</button>')   // 37.0
       + '<button type="button" class="ol-b picc" data-g="annulla" title="Annulla (Ctrl+Z)" aria-label="Annulla">↶</button><button type="button" class="ol-b picc" data-g="ripeti" title="Ripeti (Ctrl+Y)" aria-label="Ripeti">↷</button>'
-      + '<span class="ol-ginfo">Clic su una cella e scrivi · Invio conferma · Ctrl+C / Ctrl+V anche con Excel</span></div>')
+      + '<span class="ol-ginfo">Clic su una cella e scrivi · Invio conferma · Ctrl+C / Ctrl+V anche con Excel · più celle (trascina, Maiusc+clic o il titolo della colonna) e Ctrl+V: lo stesso valore in tutte</span></div>')
       + '<div class="ol-grid" tabindex="0" role="grid" aria-label="Tabella di ' + esc(op.nome) + '"><table class="ol-t"><colgroup></colgroup><thead></thead><tbody></tbody></table></div>'
       + '<div class="ol-gpie"></div>' + datalistMat();
     var el = b.querySelector('.ol-grid');
@@ -30387,9 +30560,13 @@ window.MQOpere3D = (function(){
       if (a === 'piu') aggiungiRiga(); else if (a === 'sopra') inserisciSopra(); else if (a === 'dup') duplica(); else if (a === 'togli') togliSelezione();
       else if (a === 'genera') { if (op.tipo === 'viadotto') apriSostegni(op.id); else if (!reg(op)) generaConci(G.id); }
       else if (a === 'annulla') annulla(); else if (a === 'ripeti') ripeti();
+      else if (a === 'filtra') apriFiltro(Math.max(0, Math.min(G.cols.length - 1, G.fc)));   // 37.5
+      else if (a === 'riempi') riempiSel();
       else if (a === 'scheda') { var rid = G.ids[G.fr]; if (rid) modificaRiga(G.id, rid); else avviso('Seleziona prima una riga.', 'info'); }
     });
     el.addEventListener('mousedown', giuMouse);
+    el.addEventListener('click', function(e){ var fb = e.target.closest('.ol-fb'); if (fb) { e.preventDefault(); apriFiltro(+fb.dataset.fc); } });   // 37.5: ▾ nel titolo
+    b.querySelector('.ol-gpie').addEventListener('click', function(e){ if (e.target.closest('[data-g="nofiltri"]') && chiudiEd()) { togliFiltri(); rinfresca(G.fc); } });
     el.addEventListener('dblclick', function(e){ var td = e.target.closest('td'); if (td && posDi(td)) { e.preventDefault(); inizia(null); } });
     el.addEventListener('keydown', tasto);
     el.addEventListener('copy', function(e){ if (G.ed) return; e.preventDefault(); e.clipboardData.setData('text/plain', tsv(false)); });
@@ -30401,8 +30578,94 @@ window.MQOpere3D = (function(){
       var t = Date.now(); if (t - tocco < 350 && posDi(td)) { e.preventDefault(); inizia(null); } tocco = t;
     });
   }
+  /* ---------- 37.5 · FILTRI come in Excel e lo stesso valore in tante celle ----------
+     Ogni colonna ha il suo ▾: si sceglie quali valori tenere (anche «(vuote)»). Le righe che passano restano quelle finché
+     non cambi il filtro (come Excel: se scrivi una data in una riga filtrata per «vuote», la riga resta lì). Con il filtro
+     si lavora solo sulle righe che vedi: incolla, Canc, Ctrl+D, «Riempi…», copia. Tocchi il titolo di una colonna: la
+     colonna intera (le righe che vedi), poi Ctrl+V o «Riempi…» scrive lo stesso valore in tutte. Su Drive non cambia niente. */
+  var FILTRI = {}, VUOTE = '(vuote)';
+  function valoreF(c, r, x){ var v = testoCella(c, r, x); return v === '' ? VUOTE : v; }
+  function colK(k){ return G.cols.filter(function(c){ return c.k === k; })[0] || null; }
+  function passaF(F, r, x, tranne){ return Object.keys(F.col).every(function(q){ if (q === tranne) return true; var c = colK(q); return !c || !!F.col[q][valoreF(c, r, x)]; }); }
+  function applicaFiltri(op){   // fotografa le righe che passano: restano quelle finché non cambi il filtro
+    var F = FILTRI[op.id]; if (!F) return;
+    if (!Object.keys(F.col).length) { delete FILTRI[op.id]; return; }
+    var k = calcola(op), ids = {}; k.righe.forEach(function(r){ if (passaF(F, r, k.x[r.id])) ids[r.id] = 1; });
+    F.ids = ids;
+  }
+  function filtrata(){ return !!(G && FILTRI[G.id] && FILTRI[G.id].ids); }
+  function rinfresca(ci){ testataG(); corpoG(); G.ar = G.fr = 0; G.ac = G.fc = ci == null ? 0 : ci; G.el.scrollTop = 0; evidenzia(); aggiornaTestaOp(); }
+  function togliFiltri(motivo){ if (!G || !FILTRI[G.id]) return false; delete FILTRI[G.id]; testataG(); if (motivo) avviso(motivo, 'info'); return true; }
+  function chiaveOrd(c, r, x, v){
+    if (v === VUOTE) return [0, ''];
+    if (c.ty === 'd') return [1, String(r[c.k] || '')];
+    if (c.ty === 'pk' || c.ty === 'n') { var n = num(r[c.k]); if (n != null) return [1, n]; }
+    if (c.ty === 'calc') { var m = parseFloat(String(v).replace(/\./g, '').replace(',', '.')); if (isFinite(m)) return [1, m]; }
+    return [2, String(v)];
+  }
+  function apriFiltro(ci){
+    var op = S.opere[G.id], c = G.cols[ci]; if (!op || !c) return;
+    if (!chiudiEd()) return;
+    var F = FILTRI[op.id] || { col: {} }, k = calcola(op), cont = {}, ord = {};
+    k.righe.forEach(function(r){ var x = k.x[r.id]; if (!passaF(F, r, x, c.k)) return; var v = valoreF(c, r, x); cont[v] = (cont[v] || 0) + 1; if (!(v in ord)) ord[v] = chiaveOrd(c, r, x, v); });   // i valori delle righe che passano gli altri filtri
+    var vals = Object.keys(cont).sort(function(a, b){ var p = ord[a], q = ord[b]; if (p[0] !== q[0]) return p[0] - q[0]; if (typeof p[1] === 'number' && typeof q[1] === 'number') return p[1] - q[1]; return String(p[1]).localeCompare(String(q[1]), 'it', { numeric: true }); });
+    var scelti = F.col[c.k] || null;
+    var h = '<div class="ol-flt"><input class="ol-in" type="search" name="q" placeholder="Cerca un valore" autocomplete="off" spellcheck="false" aria-label="Cerca un valore">'
+      + '<label class="tutti"><input type="checkbox" data-t="1"' + (!scelti ? ' checked' : '') + '> <b>Tutti</b><small>' + vals.reduce(function(s, v){ return s + cont[v]; }, 0) + '</small></label>'
+      + '<div class="ol-flt-l">' + (vals.length ? vals.map(function(v){ return '<label><input type="checkbox" value="' + esc(v) + '"' + (!scelti || scelti[v] ? ' checked' : '') + '> <span' + (v === VUOTE ? ' class="vu"' : '') + '>' + esc(v) + '</span><small>' + cont[v] + '</small></label>'; }).join('') : '<p class="nota">Nessun valore.</p>') + '</div>'
+      + '<p class="nota">Si vedono solo le righe coi valori spuntati. Con il filtro incolli, cancelli e riempi solo le righe che vedi.</p><p class="err" hidden></p></div>';
+    var bt = [];
+    if (scelti) bt.push({ t: 'Togli il filtro', fn: function(d, ch){ ch(); delete F.col[c.k]; FILTRI[op.id] = F; applicaFiltri(op); rinfresca(ci); } });
+    bt.push({ t: 'Annulla' }, { t: 'Filtra', cls: 'pri', fn: function(d, ch){
+      var q = d.querySelector('[name=q]').value.trim(), cb = [].slice.call(d.querySelectorAll('.ol-flt-l input[type=checkbox]')), err = d.querySelector('.err');
+      var ok = cb.filter(function(x){ return x.checked && (!q || !x.closest('label').hidden); }).map(function(x){ return x.value; });
+      if (!ok.length) { err.textContent = 'Spunta almeno un valore.'; err.hidden = false; return false; }
+      ch();
+      if (ok.length === vals.length) delete F.col[c.k]; else { var m = {}; ok.forEach(function(v){ m[v] = 1; }); F.col[c.k] = m; }
+      FILTRI[op.id] = F; applicaFiltri(op); rinfresca(ci);
+      if (FILTRI[op.id]) avviso('Filtro: ' + G.ids.length + ' righe di ' + k.righe.length + '.', 'success');
+    } });
+    dialogo({ titolo: 'Filtra · ' + nomeCol(c), html: h, invio: true, bottoni: bt, dopo: function(d){
+      var q = d.querySelector('[name=q]'), tutti = d.querySelector('[data-t]'), cb = function(){ return [].slice.call(d.querySelectorAll('.ol-flt-l input[type=checkbox]')); };
+      var stato = function(){ var v = cb().filter(function(x){ return !x.closest('label').hidden; }); tutti.checked = v.length > 0 && v.every(function(x){ return x.checked; }); tutti.indeterminate = !tutti.checked && v.some(function(x){ return x.checked; }); };
+      q.addEventListener('input', function(){ var t = norm(q.value); cb().forEach(function(x){ var l = x.closest('label'), si = !t || norm(x.value).indexOf(t) >= 0; l.hidden = !si; if (t) x.checked = si; }); stato(); });
+      tutti.addEventListener('change', function(){ cb().forEach(function(x){ if (!x.closest('label').hidden) x.checked = tutti.checked; }); stato(); });
+      d.querySelector('.ol-flt-l').addEventListener('change', stato);
+      stato();
+    } });
+  }
+  // la colonna intera (le righe che vedi): toccando il suo titolo
+  function scegliColonna(ci, estendi){
+    if (!G.ids.length) return;
+    G.ar = 0; G.fr = G.ids.length - 1; if (!estendi) G.ac = ci; G.fc = ci;
+    evidenzia(); G.el.focus({ preventScroll: true });
+  }
+  // «Riempi…»: lo stesso valore in tutte le celle scelte (anche dal telefono, dove non c'è Ctrl+V)
+  function riempiSel(){
+    if (!puoIcm()) { avviso('Le stese le scrive ICM.', 'info'); return; }
+    if (!chiudiEd()) return;
+    var z = zona(), r1 = Math.min(z.r1, G.ids.length - 1), cols = [];
+    for (var ci = z.c0; ci <= z.c1; ci++) if (G.cols[ci] && G.cols[ci].ty !== 'calc') cols.push(G.cols[ci]);
+    if (r1 < z.r0 || !cols.length) { avviso('Scegli prima le celle: trascina, Maiusc+clic, oppure tocca il titolo della colonna.', 'info'); return; }
+    var n = (r1 - z.r0 + 1) * cols.length, c0 = cols[0], data = cols.every(function(c){ return c.ty === 'd'; });
+    var h = '<p class="nota" style="margin-top:0">Lo stesso valore in ' + (cols.length === 1 ? '«' + esc(nomeCol(c0)) + '»' : cols.length + ' colonne') + ', ' + (r1 - z.r0 + 1) + (r1 > z.r0 ? ' righe' : ' riga') + (filtrata() ? ' (solo quelle che vedi col filtro)' : '') + '. Vuoto = le svuota.</p>'
+      + '<div class="ol-form">' + (data ? '<label class="l2">Data<input class="ol-in d" type="date" name="v" autofocus></label>'
+        : '<label class="l2">Valore<input class="ol-in" name="v" autocomplete="off" spellcheck="false" autofocus' + (c0.ty === 'pm' ? ' list="ol-pm-l"' : c0.ty === 'mat' ? ' list="ol-mat-l"' : '') + (c0.ty === 'pk' ? ' placeholder="18+213,90"' : c0.ty === 'pm' ? ' placeholder="Prefabbricato / In opera / Tombino"' : '') + '></label>') + '</div><p class="err" hidden></p>';
+    dialogo({ titolo: 'Riempi ' + n + (n === 1 ? ' cella' : ' celle'), html: h, invio: true, bottoni: [{ t: 'Annulla' }, { t: 'Scrivi', cls: 'pri', fn: function(d, ch){
+      var s = d.querySelector('[name=v]').value, err = d.querySelector('.err'), l = [];
+      for (var i = 0; i < cols.length; i++) {
+        var x = leggiCella(cols[i], s); if (x.err) { err.textContent = nomeCol(cols[i]) + ': ' + x.err; err.hidden = false; return false; }
+        for (var r = z.r0; r <= r1; r++) { var rr = rigaAt(r); if (rr) l.push({ rid: rr.id, k: cols[i].k, v: x.v }); }
+      }
+      ch();
+      if (l.length && scrivi(l)) avviso('Scritto in ' + l.length + (l.length === 1 ? ' cella.' : ' celle.'), 'success'); else avviso('Niente da cambiare.', 'info');
+    } }] });
+  }
   function testataG(){
-    var cols = G.cols, ha = cols.some(function(c){ return c.g; }), th = function(c, x){ return '<th' + (x || '') + (c.ty === 'calc' ? ' class="calc"' : '') + ' title="' + esc(nomeCol(c)) + (c.ty === 'calc' ? ' (calcolata)' : c.auto ? ' (vuota = automatica)' : '') + '">' + esc(c.t) + '</th>'; };
+    var cols = G.cols, ha = cols.some(function(c){ return c.g; }), F = FILTRI[G.id] || { col: {} };
+    var th = function(c, x){ var i = cols.indexOf(c), on = !!F.col[c.k];   // 37.5: il titolo sceglie la colonna, il ▾ la filtra
+      return '<th data-c="' + i + '"' + (x || '') + (c.ty === 'calc' ? ' class="calc"' : '') + ' title="' + esc(nomeCol(c)) + (c.ty === 'calc' ? ' (calcolata)' : c.auto ? ' (vuota = automatica)' : '') + ' · tocca per scegliere la colonna">' + esc(c.t)
+        + '<button type="button" class="ol-fb' + (on ? ' on' : '') + '" data-fc="' + i + '" aria-label="Filtra ' + esc(nomeCol(c)) + '" title="' + (on ? 'Filtro attivo: cambialo o toglilo' : 'Filtra') + '"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M2 3h12l-4.6 5.6V13l-2.8 1.4V8.6z" fill="currentColor"/></svg></button></th>'; };
     var h;
     if (!ha) h = '<tr class="u"><th class="n">#</th>' + cols.map(function(c){ return th(c); }).join('') + '</tr>';
     else {
@@ -30447,11 +30710,12 @@ window.MQOpere3D = (function(){
   }
   function corpoG(){
     var op = S.opere[G.id]; if (!op) return;
-    var k = calcola(op), h = '';
-    G.ids = k.righe.map(function(r){ return r.id; });
-    k.righe.forEach(function(r, i){
+    var k = calcola(op), h = '', F = FILTRI[op.id], vis = F && F.ids ? F.ids : null, righe = vis ? k.righe.filter(function(r){ return vis[r.id]; }) : k.righe;   // 37.5: col filtro, le sue righe
+    G.ids = righe.map(function(r){ return r.id; });
+    var nVero = {}; if (vis) k.righe.forEach(function(r, j){ nVero[r.id] = j + 1; });   // col filtro il numero vero della riga, come in Excel
+    righe.forEach(function(r, i){
       var x = k.x[r.id];
-      h += '<tr data-id="' + esc(r.id) + '" class="' + x.st + (S.vista.sel === r.id ? ' vista' : '') + '"><th class="n" title="' + esc(NOMI_ST[op.tipo][x.st] || '') + '"><span class="ol-dot st-' + x.st + '"></span>' + (i + 1) + '</th>';
+      h += '<tr data-id="' + esc(r.id) + '" class="' + x.st + (S.vista.sel === r.id ? ' vista' : '') + '"><th class="n" title="' + esc(NOMI_ST[op.tipo][x.st] || '') + '"><span class="ol-dot st-' + x.st + '"></span>' + (vis ? nVero[r.id] : i + 1) + '</th>';
       G.cols.forEach(function(c){
         var cl = [], v = testoCella(c, r, x);
         if (c.ty === 'calc') cl.push('calc');
@@ -30466,13 +30730,14 @@ window.MQOpere3D = (function(){
       });
       h += '</tr>';
     });
-    h += '<tr class="nuova"><th class="n" title="Scrivi o incolla qui per aggiungere ' + esc(TIPI[op.tipo].righe) + '">＋</th>' + G.cols.map(function(c){ return '<td' + (c.ty === 'calc' ? ' class="calc"' : '') + '></td>'; }).join('') + '</tr>';
+    if (!vis) h += '<tr class="nuova"><th class="n" title="Scrivi o incolla qui per aggiungere ' + esc(TIPI[op.tipo].righe) + '">＋</th>' + G.cols.map(function(c){ return '<td' + (c.ty === 'calc' ? ' class="calc"' : '') + '></td>'; }).join('') + '</tr>';
     G.tb.innerHTML = h;
     G.segnate = [];
     var p = '<span><b>' + k.n + '</b> ' + esc(TIPI[op.tipo].righe) + '</span>';
     if (reg(op)) { var RG = k.reg || {}; p += '<span>Area <b>' + fN(RG.area || 0, 0) + '</b> m²</span><span>Prove fatte <b>' + k.proveFat + '/' + k.proveRic + '</b>' + (RG.manc ? ' · mancano <b>' + RG.manc + '</b>' : '') + '</span><span>Prelievi <b>' + (RG.nPunti || 0) + '</b>' + (RG.certManca ? ' · certificati da caricare <b>' + RG.certManca + '</b>' : '') + '</span>'; }
     else p += '<span>Lunghezza <b>' + fN(k.Ltot, 2) + '</b> m</span><span>' + esc(NOMI_ST[op.tipo].fatto) + ' <b>' + k.nSt.fatto + '</b></span>';
     if (!k.righe.length) p = '<span style="font-family:var(--ui);font-weight:500">Tabella vuota: scrivi o incolla (Ctrl+V, anche da Excel) nella riga <b>＋</b>, oppure usa <b>Genera…</b> o <b>⬆ Importa Excel</b>.</span>';
+    if (vis) p = '<span class="ol-gflt">Filtro: <b>' + righe.length + '</b> righe di ' + k.righe.length + ' · ' + Object.keys(F.col).map(function(q){ var c = colK(q); return esc(c ? nomeCol(c) : q); }).join(', ') + ' <button type="button" class="ol-b picc" data-g="nofiltri">Togli i filtri</button></span>' + p;   // 37.5
     var pie = G.el.parentNode.querySelector('.ol-gpie'); if (pie) pie.innerHTML = p;
     if (G.fr > G.ids.length) G.fr = G.ids.length;
     if (G.ar > G.ids.length) G.ar = G.ids.length;
@@ -30504,7 +30769,7 @@ window.MQOpere3D = (function(){
     if (l - sx < el.scrollLeft) el.scrollLeft = l - sx; else if (rr > el.scrollLeft + el.clientWidth) el.scrollLeft = rr - el.clientWidth;
   }
   function scegliCella(r, c, estendi){
-    G.fr = Math.max(0, Math.min(G.ids.length, r)); G.fc = Math.max(0, Math.min(G.cols.length - 1, c));
+    G.fr = Math.max(0, Math.min(filtrata() ? Math.max(0, G.ids.length - 1) : G.ids.length, r)); G.fc = Math.max(0, Math.min(G.cols.length - 1, c));
     if (!estendi) { G.ar = G.fr; G.ac = G.fc; }
     evidenzia(); visibile(G.fr, G.fc);
     var rid = G.ids[G.fr]; if (rid && S.vista.sel !== rid) { S.vista.sel = rid; G.tb.querySelectorAll('tr.vista').forEach(function(x){ x.classList.remove('vista'); }); var tr = G.tb.rows[G.fr]; if (tr) tr.classList.add('vista'); }
@@ -30520,6 +30785,8 @@ window.MQOpere3D = (function(){
       if (e.shiftKey) { G.fr = r; G.fc = G.cols.length - 1; G.ac = 0; } else { G.ar = G.fr = r; G.ac = 0; G.fc = G.cols.length - 1; }
       evidenzia(); S.vista.sel = G.ids[r]; G.el.focus({ preventScroll: true }); e.preventDefault(); return;
     }
+    var hc = e.target.closest('thead th[data-c]');
+    if (hc && !e.target.closest('.ol-fb')) { if (!chiudiEd()) { e.preventDefault(); return; } e.preventDefault(); scegliColonna(+hc.dataset.c, e.shiftKey); return; }   // 37.5
     if (!td) return;
     var p = posDi(td); if (!p) return;
     if (!chiudiEd()) { e.preventDefault(); return; }
@@ -30676,9 +30943,10 @@ window.MQOpere3D = (function(){
     if (M2.length === 1 && M2[0].length === 1 && (Math.min(z.r1, G.ids.length - 1) > z.r0 || z.c1 > z.c0) && z.r0 < G.ids.length) {   // un valore su più celle: le riempie tutte
       var tutte = []; for (var a = z.r0; a <= Math.min(z.r1, G.ids.length - 1); a++) { var row = []; for (var b2 = z.c0; b2 <= z.c1; b2++) row.push(M2[0][0]); tutte.push(row); } M2 = tutte;
     }
-    var ultimo = G.ids.length - 1, oBase = ordineDopo(ultimo);
+    var oBase = ordineDopo(calcola(op).righe.length - 1), fuori = 0, flt = filtrata();   // 37.5: dopo l'ultima riga vera (anche col filtro)
     M2.forEach(function(riga, i){
       var r = r0 + i, rr = rigaAt(r), nuova = null;
+      if (!rr && flt) { fuori++; return; }   // col filtro non si aggiungono righe
       if (!rr) { nuova = { id: nuovoId('r'), o: oBase + nuove.length }; nuove.push(nuova); }
       riga.forEach(function(v, j){
         var col = G.cols[c0 + j]; if (!col || col.ty === 'calc') return;
@@ -30703,6 +30971,7 @@ window.MQOpere3D = (function(){
     G.ar = r0; G.ac = c0; G.fr = Math.min(Math.max(0, G.ids.length - 1), r0 + M2.length - 1); G.fc = Math.min(G.cols.length - 1, c0 + Math.max.apply(null, M2.map(function(x){ return x.length; })) - 1);
     evidenzia();
     if (err) avviso(err + (err === 1 ? ' valore non riconosciuto è rimasto vuoto' : ' valori non riconosciuti sono rimasti vuoti') + ' (controlla progressive, numeri e date).', 'error');
+    else if (fuori) avviso('Incollato nelle righe che vedi; ' + fuori + (fuori === 1 ? ' riga in più non è stata incollata' : ' righe in più non sono state incollate') + ' (con il filtro non si aggiungono righe).', 'info');
     else avviso('Incollato.', 'success');
   }
   function applicaUndo(u, verso){
@@ -30752,6 +31021,7 @@ window.MQOpere3D = (function(){
   }
   function aggiungiRiga(){
     if (!puoIcm()) { avviso('Le stese le scrive ICM.', 'info'); return; }
+    if (togliFiltri('Ho tolto il filtro per farti vedere la riga nuova.')) corpoG();   // 37.5
     var op = S.opere[G.id], k = calcola(op), ult = k.righe[k.righe.length - 1], n = rigaDopo(op, ult);
     n.o = ordineDopo(k.righe.length - 1);
     nuoveRighe(G.id, [copia(n)], 'ha aggiunto ' + etichettaRiga(op, n).toLowerCase());
@@ -30762,6 +31032,8 @@ window.MQOpere3D = (function(){
   function inserisciSopra(){
     if (!puoIcm()) { avviso('Le stese le scrive ICM.', 'info'); return; }
     if (!G.ids.length || zona().r0 >= G.ids.length) return aggiungiRiga();
+    var rid0 = G.ids[zona().r0];
+    if (togliFiltri('Ho tolto il filtro per farti vedere la riga nuova.')) { corpoG(); G.ar = G.fr = Math.max(0, G.ids.indexOf(rid0)); }   // 37.5: la riga nuova si vede
     var op = S.opere[G.id], z = zona(), r = rigaAt(z.r0), n = { id: nuovoId('r'), o: ordineDopo(z.r0 - 1) };
     if (op.tipo !== 'rilevato' && r && r.tratto != null) n.tratto = r.tratto;
     if (op.tipo === 'rilevato' && r) { n.liv = r.liv; n.mat = r.mat; }
@@ -30774,9 +31046,11 @@ window.MQOpere3D = (function(){
     if (!G.ids.length) return;
     var op = S.opere[G.id], R = calcola(op).righe, z = zona();
     z.r1 = Math.min(z.r1, G.ids.length - 1); z.r0 = Math.min(z.r0, z.r1);
-    var n = z.r1 - z.r0 + 1;
-    var oa = +(R[z.r1].o != null ? R[z.r1].o : z.r1), ob = R[z.r1 + 1] ? +(R[z.r1 + 1].o != null ? R[z.r1 + 1].o : z.r1 + 1) : oa + n + 1, l = [];
-    for (var i = 0; i < n; i++) { var c = copia(R[z.r0 + i]); c.id = nuovoId('r'); c.o = oa + (ob - oa) * (i + 1) / (n + 1); l.push(c); }
+    var sel = []; for (var q = z.r0; q <= z.r1; q++) { var xs = rigaAt(q); if (xs) sel.push(xs); }   // 37.5: le righe che vedi (anche col filtro)
+    var n = sel.length, j1 = R.map(function(x){ return x.id; }).indexOf(G.ids[z.r1]); if (!n || j1 < 0) return;
+    var oa = +(R[j1].o != null ? R[j1].o : j1), ob = R[j1 + 1] ? +(R[j1 + 1].o != null ? R[j1 + 1].o : j1 + 1) : oa + n + 1, l = [];
+    for (var i = 0; i < n; i++) { var c = copia(sel[i]); c.id = nuovoId('r'); c.o = oa + (ob - oa) * (i + 1) / (n + 1); l.push(c); }
+    if (filtrata()) l.forEach(function(x){ FILTRI[G.id].ids[x.id] = 1; });   // le copie si vedono anche col filtro
     nuoveRighe(G.id, l.map(copia), 'ha duplicato ' + n + ' ' + (n === 1 ? TIPI[op.tipo].riga : TIPI[op.tipo].righe));
     G.undo.push({ t: 'piu', righe: l.map(copia) }); G.redo = [];
     corpoG(); G.ar = z.r1 + 1; G.fr = z.r1 + n; G.ac = 0; G.fc = G.cols.length - 1; evidenzia(); aggiornaTestaOp();
@@ -30833,6 +31107,7 @@ window.MQOpere3D = (function(){
         l.push(r);
       }
       chiudi();
+      if (G && G.id === id) togliFiltri('Ho tolto il filtro per farti vedere le righe nuove.');   // 37.5
       nuoveRighe(id, l.map(copia), 'ha generato ' + n + ' ' + T.righe + (p0 != null ? ' da pk ' + pkFmt(p0) : ''));
       if (G && G.id === id) { G.undo.push({ t: 'piu', righe: l.map(copia) }); G.redo = []; }
       aggiornaOpera(id);
@@ -35758,5 +36033,22 @@ window.MQOpere3D = (function(){
   };
 })();
 </script>
+<style id="mq-ix-zip-css">
+/* 37.6 · Interscambio: si spuntano file e cartelle (anche fuori dal flusso firme) e si scaricano in uno ZIP */
+.ix-lista.sc:not(.fl) .ix-riga{grid-template-columns:30px minmax(0,1fr) auto auto;}
+.ix-selbar-dl{margin:0;}
+.ix-zip{gap:12px;}
+.ix-zip-bar{height:10px;border-radius:10px;background:var(--field);overflow:hidden;border:1px solid var(--border2);}
+.ix-zip-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#46c7ba,#6FD49A);transition:width .25s;}
+.ix-zip-t{font-size:14px;color:var(--text2);min-height:1.4em;}
+@media (max-width:760px){
+  .ix-lista.sc:not(.fl) .ix-riga{grid-template-columns:30px minmax(0,1fr) auto;grid-template-areas:"c n a" "c m m";}
+  .ix-lista.sc:not(.fl) .ix-chk{grid-area:c;align-self:start;}
+}
+</style>
+<style id="mq-ix-senza-email-css">
+/* 37.8 · niente email: il campo «Email» del modulo «Aggiungi utente» non c'è più */
+#new-em-row{display:none!important;}
+</style>
 </body>
 </html>
