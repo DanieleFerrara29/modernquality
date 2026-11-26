@@ -51,7 +51,6 @@ html.mq-ripresa #login-screen .login-box::after{visibility:visible;content:'Riap
     interscambio: ['pdfjs', 'xlsx', 'exceljs', 'jspdf'],
     rinomina: ['pdfjs', 'jszip', 'xlsx'],
     sostituzione: ['pdfjs', 'pdflib', 'jszip'],
-    'verbale-cls': ['xlsx', 'jszip', 'pdflib', 'docx'],
     'firma-pdf': ['pdfjs', 'pdflib', 'jszip'],
     'editor-pdf': ['pdfjs', 'pdflib', 'fontkit', 'jszip'],
     'spacchetta-targhette': ['pdfjs', 'jspdf', 'jszip', 'sortable'],
@@ -59,7 +58,7 @@ html.mq-ripresa #login-screen .login-box::after{visibility:visible;content:'Riap
     'opere-lineari': ['xlsx', 'exceljs'],   // 34.8: arrivano al primo Importa / Esporta
     'verifica-verbali': ['exceljs']   // il report colorato dello strumento usa ExcelJS della pagina
   };
-  var ASPETTA = { rinomina: 1, sostituzione: 1, 'verbale-cls': 1, 'firma-pdf': 1, 'editor-pdf': 1, 'spacchetta-targhette': 1, 'editor-cartellini': 1 };
+  var ASPETTA = { rinomina: 1, sostituzione: 1, 'firma-pdf': 1, 'editor-pdf': 1, 'spacchetta-targhette': 1, 'editor-cartellini': 1 };
   var P = {}, corrente = null, tVista = 0;
   function pronta(k){ var d = L[k]; return !!(d && d[1]()); }
   function pronte(lista){ for (var i = 0; i < lista.length; i++) if (!pronta(lista[i])) return false; return true; }
@@ -806,6 +805,9 @@ tr.new-row{animation:rowIn .2s ease backwards;}   /* 34.4: finita l'animazione l
   #login-screen .login-box{animation:none;}
   #login-screen .btn-login{transition:none;}
 }
+/* 39.0 · consegne: numero ICM già usato, dove va il verbale */
+#tab-registro .reg-cons-avv{margin:6px 0 4px;padding:10px 12px;border-radius:10px;background:var(--bad-bg,rgba(224,90,90,.14));border:1px solid var(--bad-bd,#e05a5a);color:var(--bad-tx,#e05a5a);font-size:13px;font-weight:600;line-height:1.45;}
+#tab-registro .reg-cons-dove{margin:2px 0 6px;font-size:12px;font-weight:500;color:var(--muted) !important;white-space:normal !important;overflow-wrap:anywhere;line-height:1.45;}
 </style>
 
 </head>
@@ -1196,7 +1198,6 @@ tr.new-row{animation:rowIn .2s ease backwards;}   /* 34.4: finita l'animazione l
       <button class="tab-btn active" onclick="switchMainTab('registro',this)">&#129514; Registro CLS</button>
       <button class="tab-btn" onclick="switchMainTab('rinomina',this)">📄 Rinomina PDF</button>
       <button class="tab-btn" onclick="switchMainTab('sostituzione',this)">🔄 Sostituzione Pagine</button>
-      <button class="tab-btn" onclick="switchMainTab('verbale-cls',this)">📋 Verbale Consegna CLS</button>
       <button class="tab-btn" onclick="switchMainTab('firma-pdf',this)">✍️ Firma PDF</button>
       <button class="tab-btn" onclick="switchMainTab('editor-pdf',this)">&#9998; Editor PDF</button>
       <button class="tab-btn" onclick="switchMainTab('spacchetta-targhette',this)">&#127991;&#65039; Spacchetta Targhette</button>
@@ -1439,206 +1440,6 @@ tr.new-row{animation:rowIn .2s ease backwards;}   /* 34.4: finita l'animazione l
     </div><!-- /#tab-sostituzione -->
 
     <!-- ══ TAB: VERBALE CONSEGNA CLS ══ -->
-    <div class="tab-panel" id="tab-verbale-cls">
-
-      <!-- Upload -->
-      <div class="vcls-grid2">
-        <div class="vcls-upload-box" id="vcls-excel-box">
-          <input type="file" id="vcls-excel-input" accept=".xlsx,.xls"/>
-          <span class="vi">📊</span>
-          <div class="vt">Registro Materiali CLS</div>
-          <div id="vcls-excel-name" class="vh">Carica RG-0789-QCLS-Q-0.xlsx</div>
-        </div>
-        <div style="background:var(--surface);border:1px solid var(--border);border-radius:2px;padding:16px 20px;">
-          <div class="section-label" style="margin-bottom:8px;">Come funziona</div>
-          <div style="font-size:11px;color:var(--muted);line-height:1.85;">
-            1. Carica il registro CLS<br>
-            2. Scegli <b>WBS</b>, <b>Laboratorio</b> e filtra per <b>range Verbale</b> o <b>date</b><br>
-            3. La colonna <b>🚨 Urgenza</b> mostra quanti giorni mancano alla maturazione 28gg<br>
-            4. Compila i dati del verbale (n°, data, persone presenti, luogo)<br>
-            5. Genera il <b>PDF verbale</b> fedele al modello MD-0789-CCLS-Q-0
-          </div>
-        </div>
-      </div>
-
-      <!-- Filtri -->
-      <div id="vcls-filters-wrap" style="display:none;">
-        <div class="vcls-filter-card">
-          <div class="vcls-filter-title">🔽 Selezione cubetti</div>
-          <!-- WBS -->
-          <div style="margin-bottom:14px;">
-            <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;display:flex;align-items:center;gap:10px;">
-              WBS
-              <span id="vcls-wbs-all" style="font-size:10px;color:var(--accent);cursor:pointer;text-decoration:underline;">Tutte/Nessuna</span>
-            </div>
-            <div class="wbs-grid-v" id="vcls-wbs-grid"></div>
-          </div>
-          <!-- Filtri riga 1 -->
-          <div class="vcls-filter-row">
-            <div class="vcls-field">
-              <label>Laboratorio</label>
-              <select id="vcls-lab-select"><option value="">— tutti —</option></select>
-            </div>
-
-            <div class="vcls-field">
-              <label>Verbale Da (col. V)</label>
-              <input type="text" id="vcls-verb-from" placeholder="es. VI10-CZ-00250"/>
-            </div>
-            <div class="vcls-field">
-              <label>Verbale A</label>
-              <input type="text" id="vcls-verb-to" placeholder="es. VI10-CZ-00300"/>
-            </div>
-          </div>
-          <!-- Filtri riga 2 -->
-          <div class="vcls-filter-row">
-            <div class="vcls-field">
-              <label>Data getto — Da</label>
-              <input type="date" id="vcls-getto-from"/>
-            </div>
-            <div class="vcls-field">
-              <label>Data getto — A</label>
-              <input type="date" id="vcls-getto-to"/>
-            </div>
-            <div style="font-size:10px;color:var(--muted);align-self:flex-end;padding-bottom:3px;flex:1;">
-              Filtra per il giorno in cui è stato eseguito il getto (indipendente dalla maturazione)
-            </div>
-          </div>
-          <div class="vcls-filter-row">
-            <div class="vcls-field">
-              <label>Maturazione 28gg — Da</label>
-              <input type="date" id="vcls-date-from"/>
-            </div>
-            <div class="vcls-field">
-              <label>Maturazione 28gg — A</label>
-              <input type="date" id="vcls-date-to"/>
-            </div>
-            <div class="vcls-field">
-              <label>N° cubetti — Min</label>
-              <input type="number" id="vcls-ncub-min" placeholder="es. 6" min="1" style="width:90px;"/>
-            </div>
-            <div class="vcls-field">
-              <label>N° cubetti — Max</label>
-              <input type="number" id="vcls-ncub-max" placeholder="es. 9" min="1" style="width:90px;"/>
-            </div>
-            <div style="font-size:10px;color:var(--muted);align-self:flex-end;padding-bottom:3px;flex:1;">
-              Filtri facoltativi e combinabili
-            </div>
-            <button class="btn btn-blue" id="btn-vcls-analizza" style="align-self:flex-end;">🔍 Analizza</button>
-          </div>
-        </div>
-
-        <!-- Dati verbale da compilare -->
-        <div class="vcls-meta-card" id="vcls-meta-wrap" style="display:none;">
-          <div class="vcls-filter-title">✏️ Dati del verbale</div>
-          <div class="vcls-meta-grid">
-            <div class="vcls-meta-field">
-              <label>N° Verbale iniziale</label>
-              <input type="number" id="vcls-num" placeholder="es. 52" min="1" oninput="vclsUpdateNumPreview()"/>
-            </div>
-            <div class="vcls-meta-field">
-              <label>Giorni maturazione</label>
-              <div style="display:flex;gap:6px;margin-top:2px;">
-                <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;background:var(--bg);border:1px solid var(--border2);border-radius:2px;padding:6px 12px;">
-                  <input type="radio" name="vcls-giorni" id="vcls-g28" value="28" checked style="cursor:pointer;"/> 28 gg
-                </label>
-                <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;background:var(--bg);border:1px solid var(--border2);border-radius:2px;padding:6px 12px;">
-                  <input type="radio" name="vcls-giorni" id="vcls-g7" value="7" style="cursor:pointer;"/> 7 gg
-                </label>
-              </div>
-            </div>
-            <div class="vcls-meta-field">
-              <label>Data verbale</label>
-              <input type="date" id="vcls-data"/>
-            </div>
-            <div class="vcls-meta-field">
-              <label>Luogo consegna</label>
-              <input type="text" id="vcls-luogo" placeholder="es. SALANDRA SCALO" value="SALANDRA SCALO"/>
-            </div>
-            <div class="vcls-meta-field">
-              <label>Per ICM (nome)</label>
-              <input type="text" id="vcls-icm-nome" placeholder="es. CIMMINO MARILENA" value="FERRARA DANIELE"/>
-            </div>
-            <!-- vcls-lab-ragione: auto-filled from Excel lab column -->
-            <input type="hidden" id="vcls-lab-ragione"/>
-            <!-- vcls-lab-nome: compatibilità (fallback) -->
-            <input type="hidden" id="vcls-lab-nome"/>
-          </div>
-          <!-- Nomi per laboratorio (generati dinamicamente) -->
-          <div id="vcls-lab-nomi-wrap" style="display:none;margin-top:14px;border-top:1px solid var(--border);padding-top:14px;">
-            <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">Nome referente per laboratorio</div>
-            <div id="vcls-lab-nomi-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;"></div>
-          </div>
-          <!-- Preview numerazione per laboratorio -->
-          <div id="vcls-num-preview" style="display:none;margin-top:14px;padding:10px 14px;background:var(--sel);border:1px solid var(--accent);border-radius:2px;font-size:11px;color:var(--text);line-height:1.9;">
-            <b style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);">Numerazione verbali per laboratorio</b><br/>
-            <span id="vcls-num-preview-content"></span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Empty state -->
-      <div class="vcls-empty" id="vcls-empty-msg">
-        <div style="font-size:28px;margin-bottom:8px;">📋</div>
-        <b style="color:var(--text);">Carica il Registro CLS</b> per iniziare.<br>
-        Verranno mostrati i cubetti con verbale prelievo compilato, ordinati per urgenza maturazione.
-      </div>
-
-      <!-- Preview risultati per laboratorio -->
-      <div id="vcls-preview-wrap" style="display:none;"></div>
-
-      <!-- Contatore prelievi per miscela -->
-      <div id="vcls-mix-wrap" style="display:none;margin-top:10px;padding:12px 16px;background:var(--surface);border:1px solid var(--border);border-radius:2px;">
-        <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;">🧪 Prelievi per miscela, per laboratorio (selezione corrente)</div>
-        <div id="vcls-mix-content" style="display:flex;flex-direction:column;gap:10px;"></div>
-      </div>
-
-      <!-- Action bar -->
-      <div class="vcls-action-bar" id="vcls-action-bar" style="display:none;">
-        <span class="vcls-badge" id="vcls-summary-badge">—</span>
-        <button class="btn btn-blue" id="btn-vcls-pdf">📄 Genera PDF Verbale</button>
-        <button class="btn btn-blue" id="btn-vcls-docx" style="background:var(--excel);">📝 Genera Word</button>
-        <button class="btn btn-ghost btn-sm" id="btn-vcls-reset" style="margin-left:auto;">✕ Azzera</button>
-      </div>
-      <div id="vcls-status"></div>
-
-      <!-- ══ REGISTRO VERBALI ══ -->
-      <div style="margin-top:28px;padding-top:20px;border-top:2px solid var(--border);">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
-          <div>
-            <div class="section-label" style="margin-bottom:2px;">📒 Registro Verbali generati</div>
-            <div style="font-size:10px;color:var(--muted);">I verbali vengono salvati automaticamente. Puoi sovrascriverli rigenerando con lo stesso n°.</div>
-          </div>
-          <div style="display:flex;gap:8px;">
-            <button class="btn btn-excel-style btn-sm" id="btn-vcls-reg-excel">📊 Scarica Registro Excel</button>
-            <button class="btn btn-ghost btn-sm" id="btn-vcls-reg-clear">🗑 Svuota registro</button>
-          </div>
-        </div>
-        <div id="vcls-registro-wrap">
-          <div id="vcls-registro-empty" style="text-align:center;padding:24px;color:var(--muted);font-size:11px;background:var(--surface);border:1px dashed var(--border);border-radius:2px;">
-            Nessun verbale ancora generato. Dopo aver generato un PDF apparirà qui il riepilogo.
-          </div>
-          <div id="vcls-registro-table-wrap" style="display:none;overflow-x:auto;border:1px solid var(--border);border-radius:2px;background:var(--surface);">
-            <table style="width:100%;border-collapse:collapse;font-size:11px;">
-              <thead>
-                <tr style="background:var(--text);color:var(--bg);">
-                  <th style="padding:8px 10px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.06em;">N°</th>
-                  <th style="padding:8px 10px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.06em;">Data</th>
-                  <th style="padding:8px 10px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.06em;">Laboratorio</th>
-                  <th style="padding:8px 10px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.06em;">Per ICM</th>
-                  <th style="padding:8px 10px;text-align:right;font-size:10px;text-transform:uppercase;letter-spacing:.06em;">N° cubetti</th>
-                  <th style="padding:8px 10px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.06em;">WBS</th>
-                  <th style="padding:8px 10px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.06em;">Verbali VP</th>
-                  <th style="padding:8px 10px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.06em;">Generato il</th>
-                  <th style="padding:8px 10px;" colspan="2"></th>
-                </tr>
-              </thead>
-              <tbody id="vcls-registro-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-    </div><!-- /#tab-verbale-cls -->
 
     <!-- Context menu tasto destro righe sostituzione -->
     <div id="sost-ctx">
@@ -4797,6 +4598,7 @@ header > .header-left{align-items:center;}
           </span>
         </span>
       </div>
+      <div id="reg-cons-num-avv" class="reg-cons-avv" style="display:none;"></div>
       <div class="reg-cons-bar" id="reg-cons-pdf-campi-2">
         <label>Per ICM</label>
         <input type="text" id="reg-cons-icm-nome" class="reg-mtools-sel reg-cons-nome" value="FERRARA DANIELE"/>
@@ -4815,6 +4617,7 @@ header > .header-left{align-items:center;}
         </span>
         <label class="reg-cons-vis"><input type="checkbox" id="reg-cons-doc" checked/> genera il verbale (PDF)</label>
       </div>
+      <div id="reg-cons-dove" class="reg-cons-info reg-cons-dove">📁 Il verbale va nell'Interscambio: cartella del laboratorio › Consegne Cubetti CLS › ICM / DL</div>
       <div class="reg-cons-bar" id="reg-cons-matur-row">
         <label>Maturazione</label>
         <select id="reg-cons-per" class="reg-mtools-sel">
@@ -4840,8 +4643,12 @@ header > .header-left{align-items:center;}
         </span>
         <span id="reg-cons-cnt" class="reg-cons-cnt"></span>
       </div>
+      <div class="reg-cons-tools">
+        <input type="search" id="reg-cons-cerca" class="reg-mtools-sel" placeholder="🔎 Cerca verbale, WBS, miscela…" autocomplete="off"/>
+        <span class="reg-cons-aiuto">Clic sulla riga per sceglierla · <b>Maiusc + clic</b> per scegliere tutte quelle in mezzo · clic sulla <b>WBS</b> per tutta la WBS</span>
+      </div>
       <div id="reg-cons-list" class="reg-cons-list"></div>
-      <div class="reg-cons-bar"><button class="reg-btn primary" id="reg-cons-ok">✓ Segna consegnati</button></div>
+      <div class="reg-cons-bar reg-cons-piede" id="reg-cons-piede"><button class="reg-btn primary" id="reg-cons-ok">✓ Segna consegnati</button><span id="reg-cons-sel" class="reg-cons-sel"></span></div>
     </div>
 
     <div class="reg-tablewrap">
@@ -7783,848 +7590,6 @@ function switchMainTab(name, btn) {
 })();
 // ════════════════════════════════════════════════════
 // ════════════════════════════════════════════════════
-// VERBALE CONSEGNA CLS — v2 stabile
-// Modello MD-0789-CCLS-Q-0
-// ════════════════════════════════════════════════════
-(function(){
-  const C={DATA:1,DDT:2,FORN:3,WBS:5,PDO:6,PDO2:7,MIX:10,RCK:11,
-           LAB:19,VERBALE:21,NCUB:22,DATAGETTO:23,MATUR28:24,RITIRO:25};
-  const FOGLIO='RIEP. GEN.', DATA_IDX=8, MAX_EMPTY=100;
-  const VCLS_LOG_KEY='mq_vcls_registro';
-
-  let wb=null, allRows=[], wbsList=[], labsList=[];
-  let selWbs=new Set(), filtered=[], labGroups={}, selVerbs=new Set();
-  let _sortKey='matur', _sortDir=1;
-
-  function applySort(){
-    filtered.sort((a,b)=>{
-      let cmp=0;
-      if(_sortKey==='matur'){
-        const da=a.matur28?a.matur28.getTime():9e15;
-        const db=b.matur28?b.matur28.getTime():9e15;
-        cmp=da-db;
-      }else if(_sortKey==='wbs'){cmp=a.wbs.localeCompare(b.wbs);
-      }else if(_sortKey==='verb'){cmp=a.verb.localeCompare(b.verb);
-      }else if(_sortKey==='getto'){
-        cmp=(a.getto?a.getto.getTime():0)-(b.getto?b.getto.getTime():0);
-      }
-      if(cmp===0) cmp=a.verb.localeCompare(b.verb);
-      return cmp*_sortDir;
-    });
-    labGroups={};
-    filtered.forEach(r=>{const k=r.lab||'N/D';if(!labGroups[k])labGroups[k]=[];labGroups[k].push(r);});
-  }
-
-  const $=id=>document.getElementById(id);
-  const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-
-  function jsDate(v){
-    if(v==null) return null;
-    if(v instanceof Date) return isNaN(v.getTime())?null:v;
-    if(typeof v==='number'){const d=new Date(Math.round((v-25569)*86400*1000));return isNaN(d.getTime())?null:d;}
-    if(typeof v==='string'){
-      const m=v.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2}|\d{4})$/);
-      if(m) return new Date(m[3].length===2?2000+(+m[3]):+m[3],+m[2]-1,+m[1]);
-      const d=new Date(v); return isNaN(d.getTime())?null:d;
-    }
-    return null;
-  }
-  function stripT(d){if(!d)return null;return new Date(d.getFullYear(),d.getMonth(),d.getDate());}
-  function addDays(d,n){if(!d)return null;const r=new Date(d);r.setDate(r.getDate()+n);return r;}
-  function fmtD(d){
-    if(!d)return '';
-    const dt=d instanceof Date?d:jsDate(d); if(!dt)return '';
-    return dt.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'});
-  }
-  function daysUntil(d){if(!d)return 9999;const today=stripT(new Date());return Math.round((d.getTime()-today.getTime())/86400000);}
-  function dateToISO(d){if(!d)return '';return d.toISOString().slice(0,10);}
-  function isEmpty(v){return v===null||v===undefined||String(v).trim()==='';}
-
-  function numToWords(n){
-    const u=['ZERO','UNO','DUE','TRE','QUATTRO','CINQUE','SEI','SETTE','OTTO','NOVE','DIECI',
-      'UNDICI','DODICI','TREDICI','QUATTORDICI','QUINDICI','SEDICI','DICIASSETTE','DICIOTTO','DICIANNOVE',
-      'VENTI','VENTUNO','VENTIDUE','VENTITRE','VENTIQUATTRO','VENTICINQUE','VENTISEI','VENTISETTE','VENTOTTO','VENTINOVE',
-      'TRENTA','TRENTUNO','TRENTADUE','TRENTATRE','TRENTAQUATTRO','TRENTACINQUE','TRENTASEI','TRENTASETTE','TRENTOTTO','TRENTANOVE',
-      'QUARANTA','QUARANTUNO','QUARANTADUE','QUARANTATRE','QUARANTAQUATTRO','QUARANTACINQUE','QUARANTASEI','QUARANTASETTE','QUARANTOTTO','QUARANTANOVE',
-      'CINQUANTA','CINQUANTUNO','CINQUANTADUE','CINQUANTATRE','CINQUANTAQUATTRO','CINQUANTACINQUE','CINQUANTASEI','CINQUANTASETTE','CINQUANTOTTO','CINQUANTANOVE',
-      'SESSANTA','SESSANTUNO','SESSANTADUE','SESSANTATRE','SESSANTAQUATTRO','SESSANTACINQUE','SESSANTASEI','SESSANTASETTE','SESSANTOTTO','SESSANTANOVE',
-      'SETTANTA','SETTANTUNO','SETTANTADUE','SETTANTATRE','SETTANTAQUATTRO','SETTANTACINQUE','SETTANTASEI','SETTANTASETTE','SETTANTOTTO','SETTANTANOVE',
-      'OTTANTA','OTTANTUNO','OTTANTADUE','OTTANTATRE','OTTANTAQUATTRO','OTTANTACINQUE','OTTANTASEI','OTTANTASETTE','OTTANTOTTO','OTTANTANOVE',
-      'NOVANTA','NOVANTUNO','NOVANTADUE','NOVANTATRE','NOVANTAQUATTRO','NOVANTACINQUE','NOVANTASEI','NOVANTASETTE','NOVANTOTTO','NOVANTANOVE'];
-    return n>=0&&n<u.length?u[n]:String(n);
-  }
-
-  // ── Caricamento ──
-  $('vcls-excel-input').addEventListener('change', async function(){
-    const f=this.files[0]; if(!f) return;
-    vclsSt('⏳ Lettura file in corso...','info');
-    try {
-      const buf=await f.arrayBuffer();
-      wb=XLSX.read(new Uint8Array(buf),{type:'array',cellDates:true});
-      window._pfWbGlobal=wb;
-      if(!wb.SheetNames.includes(FOGLIO)){vclsSt('Foglio "'+FOGLIO+'" non trovato.','error');wb=null;return;}
-      parseRows(); buildFiltersUI();
-      $('vcls-excel-box').classList.add('has-file');
-      $('vcls-excel-name').className='vn';
-      $('vcls-excel-name').textContent=f.name;
-      $('vcls-filters-wrap').style.display='block';
-      vclsSt(f.name+' — '+allRows.length+' prelievi, '+wbsList.length+' WBS, '+labsList.length+' laboratori','success');
-    } catch(e){vclsSt('Errore lettura: '+e.message,'error');console.error(e);}
-  });
-
-  function parseRows(){
-    const ws=wb.Sheets[FOGLIO];
-    // Legge con raw:true per avere serial dates come numeri
-    const rawN=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,blankrows:false,raw:true});
-    allRows=[]; let emptyCount=0;
-    for(let i=DATA_IDX;i<rawN.length;i++){
-      const r=rawN[i];
-      if(!r||!Array.isArray(r)){emptyCount++;if(emptyCount>MAX_EMPTY)break;continue;}
-      const verbale=r[C.VERBALE];
-      const ddt=r[C.DDT];
-      if(isEmpty(verbale)&&isEmpty(ddt)&&isEmpty(r[C.WBS])){emptyCount++;if(emptyCount>MAX_EMPTY)break;continue;}
-      emptyCount=0;
-      if(isEmpty(verbale)) continue;
-      const getto=stripT(jsDate(r[C.DATA]));
-      const matur28=stripT(jsDate(r[C.MATUR28]));
-      const matur7=getto?addDays(getto,7):null;
-      const pdo1=String(r[C.PDO]||'').trim();
-      const pdo2=String(r[C.PDO2]||'').trim();
-      let parte=pdo1;
-      if(pdo2&&pdo2!=='-'&&pdo2!==pdo1) parte+=(pdo1?' - ':'')+pdo2;
-      allRows.push({
-        ddt:String(ddt||'').trim(), forn:String(r[C.FORN]||'').trim(),
-        wbs:String(r[C.WBS]||'').trim().toUpperCase(), parte,
-        mix:String(r[C.MIX]||'').trim(), rck:String(r[C.RCK]||'').trim(),
-        ncub:String(r[C.NCUB]||'').trim(),
-        datagetto:stripT(jsDate(r[C.DATAGETTO])),
-        lab:(String(r[C.LAB]||'').trim()||'N/D'),
-        verb:String(verbale).trim(), getto, matur28, matur7,
-        ritiro:r[C.RITIRO],
-      });
-    }
-    wbsList=[...new Set(allRows.map(r=>r.wbs).filter(Boolean))].sort();
-    labsList=[...new Set(allRows.map(r=>r.lab).filter(Boolean))].sort();
-    selWbs=new Set(wbsList);
-  }
-
-  function buildFiltersUI(){    const g=$('vcls-wbs-grid'); g.innerHTML='';
-    wbsList.forEach(w=>{
-      const chip=document.createElement('span');
-      chip.className='wbs-chip-v sel'; chip.textContent=w; chip.dataset.wbs=w;
-      chip.addEventListener('click',()=>{if(selWbs.has(w))selWbs.delete(w);else selWbs.add(w);chip.classList.toggle('sel',selWbs.has(w));});
-      g.appendChild(chip);
-    });
-    const ls=$('vcls-lab-select');
-    ls.innerHTML='<option value="">— tutti —</option>'+labsList.map(l=>'<option value="'+esc(l)+'">'+esc(l)+'</option>').join('');
-  }
-
-  $('vcls-wbs-all').addEventListener('click',()=>{
-    if(selWbs.size===wbsList.length) selWbs=new Set(); else selWbs=new Set(wbsList);
-    $('vcls-wbs-grid').querySelectorAll('.wbs-chip-v').forEach(c=>c.classList.toggle('sel',selWbs.has(c.dataset.wbs)));
-  });
-
-  $('btn-vcls-analizza').addEventListener('click', analizza);
-
-  function getGiorni(){const r=$('vcls-g7');return (r&&r.checked)?7:28;}
-
-  function analizza(){
-    if(!wb){vclsSt('Carica prima il registro','error');return;}
-    if(!selWbs.size){vclsSt('Seleziona almeno una WBS','error');return;}
-    const labSel=($('vcls-lab-select').value||'').trim();
-    const vFrom=($('vcls-verb-from').value||'').trim().toUpperCase();
-    const vTo=($('vcls-verb-to').value||'').trim().toUpperCase();
-    const useVerb=vFrom!==''||vTo!=='';
-    const dfVal=($('vcls-date-from').value||'').trim();
-    const dtVal=($('vcls-date-to').value||'').trim();
-    const useDate=dfVal!==''||dtVal!=='';
-    const dateFrom=dfVal?stripT(new Date(dfVal+'T12:00')):null;
-    const dateTo=dtVal?stripT(new Date(dtVal+'T12:00')):null;
-    const gfVal=($('vcls-getto-from').value||'').trim();
-    const gtVal=($('vcls-getto-to').value||'').trim();
-    const useGetto=gfVal!==''||gtVal!=='';
-    const gettoFrom=gfVal?stripT(new Date(gfVal+'T12:00')):null;
-    const gettoTo=gtVal?stripT(new Date(gtVal+'T12:00')):null;
-    const giorni=getGiorni();
-    const ncubMinV=($('vcls-ncub-min').value||'').trim();
-    const ncubMaxV=($('vcls-ncub-max').value||'').trim();
-    const ncubMin=ncubMinV?parseInt(ncubMinV):null;
-    const ncubMax=ncubMaxV?parseInt(ncubMaxV):null;
-
-    filtered=allRows.filter(r=>{
-      if(!selWbs.has(r.wbs)) return false;
-      if(labSel&&r.lab!==labSel) return false;
-      if(!isEmpty(r.ritiro)) return false;
-      if(useVerb){const v=r.verb.toUpperCase();if(vFrom&&v<vFrom)return false;if(vTo&&v>vTo)return false;}
-      if(useDate){const m28=r.matur28;if(!m28)return false;if(dateFrom&&m28<dateFrom)return false;if(dateTo&&m28>dateTo)return false;}
-      if(useGetto){const g=r.getto;if(!g)return false;if(gettoFrom&&g<gettoFrom)return false;if(gettoTo&&g>gettoTo)return false;}
-      if(ncubMin!==null||ncubMax!==null){const n=parseInt(r.ncub)||0;if(ncubMin!==null&&n<ncubMin)return false;if(ncubMax!==null&&n>ncubMax)return false;}
-      return true;
-    });
-
-    // la maturazione mostrata segue i giorni scelti (7 o 28), come il PDF
-    const _gg=getGiorni();
-    filtered.forEach(r=>{ r.giorni=_gg; r.maturSel=(_gg===7 ? (r.matur7||r.matur28) : r.matur28); });
-    // Applica ordinamento corrente
-    applySort();
-    labGroups={};
-    filtered.forEach(r=>{const k=r.lab||'N/D';if(!labGroups[k])labGroups[k]=[];labGroups[k].push(r);});
-    renderPreview();
-  }
-
-  function urgBadge(matur){
-    if(!matur) return '<span class="urg-ok">—</span>';
-    const d=daysUntil(matur);
-    if(d<0) return '<span class="urg-3">Scad.</span>';
-    if(d===0) return '<span class="urg-3">OGGI!</span>';
-    if(d<=7) return '<span class="urg-3">'+d+'gg</span>';
-    if(d<=16) return '<span class="urg-7">'+d+'gg</span>';
-    return '<span class="urg-ok">'+d+'gg</span>';
-  }
-
-  // cambiando 7/28 giorni la tabella si riaggiorna (date di maturazione e urgenze)
-  ['vcls-g7','vcls-g28'].forEach(function(id){
-    const el=$(id); if(!el || el._ggBound) return; el._ggBound=true;
-    el.addEventListener('change',function(){ try{ if(typeof wb!=='undefined' && wb) analizza(); }catch(_){} });
-  });
-
-  function renderPreview(){
-    const wrap=$('vcls-preview-wrap'), emptyEl=$('vcls-empty-msg'), ab=$('vcls-action-bar');
-    if(!filtered.length){
-      wrap.innerHTML=''; wrap.style.display='none'; emptyEl.style.display='block'; ab.style.display='none';
-      vclsSt('Nessun prelievo trovato. Verifica WBS selezionate, laboratorio e range verbali.','error'); return;
-    }
-    emptyEl.style.display='none'; wrap.style.display='block'; ab.style.display='flex';
-    $('vcls-meta-wrap').style.display='block';
-    selVerbs=new Set(filtered.map(r=>r.verb));
-    const labs=Object.keys(labGroups);
-    if(labs.length===1) $('vcls-lab-ragione').value=labs[0];
-    // Genera input nome per ogni laboratorio
-    const nomiWrap=$('vcls-lab-nomi-wrap'), nomiGrid=$('vcls-lab-nomi-grid');
-    if(nomiWrap&&nomiGrid){
-            const nomiItems=labs.map(lab=>{
-        const key='vcls-labnome-'+lab.replace(/[^a-zA-Z0-9]/g,'_');
-        const prevVal=(document.getElementById(key)||{}).value||'';
-        const st='width:100%;font-family:\'IBM Plex Mono\',monospace;font-size:12px;background:var(--surface);border:1px solid var(--border2);border-radius:2px;padding:8px 10px;color:var(--text);outline:none;box-sizing:border-box;';
-        return '<div><label style="display:block;font-size:10px;color:var(--muted);margin-bottom:5px;">'+esc(lab)+'</label>'
-          +'<input type="text" id="'+key+'" placeholder="es. MARIO ROSSI" value="'+esc(prevVal)+'" style="'+st+'"/></div>';
-      });
-      nomiGrid.innerHTML=nomiItems.join('');
-      nomiWrap.style.display=labs.length?'block':'none';
-    }
-    let html='';
-    Object.entries(labGroups).forEach(([lab,rows])=>{
-      const labKey=lab.replace(/[^a-zA-Z0-9]/g,'_');
-      html+='<div class="vcls-lab-card">'
-        +'<div class="vcls-lab-hdr"><span class="ln">'+esc(lab)+'</span>'
-        +'<span class="lc" id="lc-'+labKey+'">'+rows.length+' cubetti</span></div>'
-        +'<div style="overflow-x:auto;"><table class="vcls-mini"><thead><tr>'
-        +'<th style="width:32px;text-align:center;">'
-        +'<input type="checkbox" class="vcls-hdr-cb" data-lab="'+labKey+'" checked style="cursor:pointer;"/>'
-        +'</th>'
-        +(()=>{
-          const arr=[
-            {k:'matur',l:'Maturaz.28gg'},
-            {k:'verb',l:'Verbale VP'},
-            {k:'getto',l:'Data getto'},
-            {k:'wbs',l:'WBS'},
-            {k:null,l:'N.Cub'},
-            {k:null,l:'Parte d\'opera'},
-            {k:null,l:'Mix'},
-            {k:null,l:'Rck'},
-            {k:null,l:'DDT'},
-          ];
-          return arr.map(h=>{
-            if(!h.k) return '<th>'+h.l+'</th>';
-            const active=_sortKey===h.k;
-            const arrow=active?(_sortDir===1?' \u25b2':' \u25bc'):'';
-            return '<th style="cursor:pointer;user-select:none;white-space:nowrap;" '
-              +'data-sortk="'+h.k+'" '
-              +(active?'style="cursor:pointer;user-select:none;white-space:nowrap;color:var(--accent);"':'style="cursor:pointer;user-select:none;white-space:nowrap;"')
-              +'>'+h.l+arrow+'</th>';
-          }).join('');
-        })()+'</tr></thead><tbody>';
-      rows.forEach(r=>{
-        html+='<tr>'
-          +'<td style="text-align:center;padding:4px 6px;">'
-          +'<input type="checkbox" class="vcls-row-cb" data-verb="'+esc(r.verb)+'" data-lab="'+labKey+'" checked '
-          +'style="cursor:pointer;width:14px;height:14px;"/>'
-          +'</td>'
-          +'<td>'+urgBadge(r.maturSel)+'&nbsp;<small style="color:var(--muted)">'+fmtD(r.maturSel)+'</small></td>'
-          +'<td><span class="verb-code">'+esc(r.verb)+'</span></td>'
-          +'<td>'+fmtD(r.getto)+'</td>'
-          +'<td><b>'+esc(r.wbs)+'</b></td>'
-          +'<td style="text-align:center;font-weight:600;">'+esc(r.ncub||'')+'</td>'
-          +'<td>'+esc(r.parte)+'</td>'
-          +'<td>'+esc(r.mix)+'</td>'
-          +'<td><b>'+esc(r.rck)+'</b></td>'
-          +'<td>'+esc(r.ddt)+'</td>'
-          +'</tr>';
-      });
-      html+='</tbody></table></div></div>';
-    });
-    wrap.innerHTML=html;
-    // Sort header click
-    wrap.querySelectorAll('th[data-sortk]').forEach(th=>{
-      th.addEventListener('click',()=>{
-        const k=th.dataset.sortk;
-        if(_sortKey===k) _sortDir*=-1; else {_sortKey=k;_sortDir=1;}
-        applySort();
-        renderPreview();
-      });
-    });
-    wrap.querySelectorAll('.vcls-row-cb').forEach(cb=>{
-      cb.addEventListener('change',()=>{
-        if(cb.checked) selVerbs.add(cb.dataset.verb); else selVerbs.delete(cb.dataset.verb);
-        const tr=cb.closest('tr'); if(tr) tr.style.opacity=cb.checked?'1':'0.4';
-        updateLabCount(cb.dataset.lab);
-        const allInLab=wrap.querySelectorAll('.vcls-row-cb[data-lab="'+cb.dataset.lab+'"]');
-        const hdrCb=wrap.querySelector('.vcls-hdr-cb[data-lab="'+cb.dataset.lab+'"]');
-        if(hdrCb) hdrCb.checked=[...allInLab].every(c=>c.checked);
-        updateSummaryBadge(); vclsUpdateNumPreview();
-      });
-    });
-    wrap.querySelectorAll('.vcls-hdr-cb').forEach(hcb=>{
-      hcb.addEventListener('change',()=>{
-        wrap.querySelectorAll('.vcls-row-cb[data-lab="'+hcb.dataset.lab+'"]').forEach(cb=>{
-          cb.checked=hcb.checked;
-          if(hcb.checked) selVerbs.add(cb.dataset.verb); else selVerbs.delete(cb.dataset.verb);
-          const tr=cb.closest('tr'); if(tr) tr.style.opacity=hcb.checked?'1':'0.4';
-        });
-        updateLabCount(hcb.dataset.lab); updateSummaryBadge(); vclsUpdateNumPreview();
-      });
-    });
-    if(!$('vcls-data').value) $('vcls-data').value=(d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))(new Date());
-    updateSummaryBadge(); vclsUpdateNumPreview();
-    vclsSt(filtered.length+' prelievi trovati. Deseleziona le righe da escludere.','success');
-  }
-
-  function updateLabCount(labKey){
-    const el=$('lc-'+labKey); if(!el) return;
-    const all=document.querySelectorAll('.vcls-row-cb[data-lab="'+labKey+'"]');
-    const sel=document.querySelectorAll('.vcls-row-cb[data-lab="'+labKey+'"]:checked');
-    el.textContent=(sel.length===all.length?sel.length:sel.length+'/'+all.length)+' cubetti';
-  }
-  function updateSummaryBadge(){
-    const n=selVerbs.size, tot=filtered.length;
-    const el=$('vcls-summary-badge');
-    if(el) el.textContent=n+(n!==tot?'/'+tot:'')+' cubetti \u00b7 '+Object.keys(labGroups).length+' lab.';
-    updateMixBreakdown();
-  }
-
-  function updateMixBreakdown(){
-    const wrap=$('vcls-mix-wrap'), content=$('vcls-mix-content');
-    if(!wrap||!content) return;
-    const activeRows=filtered.filter(r=>selVerbs.size===0||selVerbs.has(r.verb));
-    if(!activeRows.length){wrap.style.display='none';content.innerHTML='';return;}
-    // Raggruppa per laboratorio, poi per miscela dentro ciascun laboratorio
-    const byLab={};
-    activeRows.forEach(r=>{
-      const lab=(r.lab||'N/D').trim()||'N/D';
-      const mix=(r.mix||'N/D').trim()||'N/D';
-      if(!byLab[lab]) byLab[lab]={};
-      byLab[lab][mix]=(byLab[lab][mix]||0)+1;
-    });
-    const labs=Object.keys(byLab).sort();
-    wrap.style.display='block';
-    let html=labs.map(lab=>{
-      const mixEntries=Object.entries(byLab[lab]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
-      const labTotal=mixEntries.reduce((s,e)=>s+e[1],0);
-      return '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">'
-        +'<span style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);min-width:100px;">'+esc(lab)+'</span>'
-        +mixEntries.map(([mix,n])=>
-          '<span style="display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--border2);border-radius:2px;padding:5px 10px;font-size:11px;">'
-          +'<b style="color:var(--text);">'+esc(mix)+'</b>'
-          +'<span style="color:var(--accent);font-weight:700;">'+n+'</span>'
-          +'</span>'
-        ).join('')
-        +'<span style="display:inline-flex;align-items:center;gap:6px;background:var(--sel);border:1px solid var(--border2);border-radius:2px;padding:5px 10px;font-size:11px;margin-left:auto;">'
-        +'<span style="color:var(--muted);">Subtot. laboratorio</span><b style="color:var(--text);">'+labTotal+'</b></span>'
-        +'</div>';
-    }).join('');
-    html+='<div style="display:flex;justify-content:flex-end;border-top:1px solid var(--border);padding-top:8px;margin-top:2px;">'
-      +'<span style="display:inline-flex;align-items:center;gap:6px;background:var(--sel);border:1px solid var(--accent);border-radius:2px;padding:5px 12px;font-size:11px;">'
-      +'<b style="color:var(--text);">Totale complessivo</b><span style="color:var(--accent);font-weight:700;">'+activeRows.length+'</span></span></div>';
-    content.innerHTML=html;
-  }
-
-  $('btn-vcls-reset').addEventListener('click',()=>{
-    filtered=[]; labGroups={}; selVerbs=new Set();
-    $('vcls-preview-wrap').innerHTML=''; $('vcls-preview-wrap').style.display='none';
-    $('vcls-empty-msg').style.display='block'; $('vcls-action-bar').style.display='none';
-    $('vcls-meta-wrap').style.display='none'; $('vcls-status').style.display='none';
-    $('vcls-mix-wrap').style.display='none'; $('vcls-mix-content').innerHTML='';
-    ['vcls-verb-from','vcls-verb-to','vcls-date-from','vcls-date-to','vcls-getto-from','vcls-getto-to','vcls-ncub-min','vcls-ncub-max'].forEach(id=>{const el=$(id);if(el)el.value='';});
-    selWbs=new Set(wbsList);
-    $('vcls-wbs-grid').querySelectorAll('.wbs-chip-v').forEach(c=>c.classList.add('sel'));
-  });
-
-  function vclsSt(msg,type){
-    const el=$('vcls-status'); if(!el) return;
-    el.textContent=msg; el.className=type; el.style.display='block';
-    if(type==='success') setTimeout(()=>{if(el)el.style.display='none';},5000);
-  }
-
-  function vclsUpdateNumPreview(){
-    const numEl=$('vcls-num'); const baseNum=numEl?parseInt(numEl.value)||0:0;
-    const labs=[];   // stesso ordine usato alla generazione: righe spuntate, nell'ordine della tabella
-    filtered.filter(r=>selVerbs.size===0||selVerbs.has(r.verb)).forEach(r=>{ if(!labs.includes(r.lab)) labs.push(r.lab); });
-    const preview=$('vcls-num-preview'), content=$('vcls-num-preview-content');
-    if(!preview||!content) return;
-    if(!labs.length||!baseNum){preview.style.display='none';return;}
-    preview.style.display='block';
-    const reg=getRegistro();
-    content.innerHTML=labs.map((lab,i)=>{
-      const n=baseNum+i;
-      const clash=reg.find(r=>Number(r.num)===n);
-      let tag='';
-      if(clash&&clash.lab===lab){
-        tag=' <span style="color:var(--muted);">(sovrascrive il verbale n°'+n+' già generato il '+esc(clash.generato||'')+' per lo stesso laboratorio)</span>';
-      } else if(clash&&clash.lab!==lab){
-        tag=' <span style="color:var(--red);font-weight:700;">⚠ N° già usato per «'+esc(clash.lab)+'» — rischio doppio numero verbale!</span>';
-      }
-      return '<b>N\u00b0 '+n+'</b> \u2192 '+esc(lab||'N/D')+tag;
-    }).join('<br/>');
-  }
-  window.vclsUpdateNumPreview=vclsUpdateNumPreview;
-
-  // ── Registro verbali (localStorage) ──
-  function getRegistro(){try{return JSON.parse(localStorage.getItem(VCLS_LOG_KEY)||'[]');}catch{return [];}}
-  function saveRegistro(arr){try{localStorage.setItem(VCLS_LOG_KEY,JSON.stringify(arr));}catch(e){console.warn(e);}}
-
-  function addToRegistro(entries){
-    let reg=getRegistro();
-    entries.forEach(e=>{
-      const idx=reg.findIndex(r=>r.num===e.num&&r.lab===e.lab);
-      if(idx>=0) reg[idx]=e; else reg.push(e);
-    });
-    reg.sort((a,b)=>Number(a.num)-Number(b.num)||(a.lab||'').localeCompare(b.lab||''));
-    saveRegistro(reg); renderRegistro();
-  }
-
-  function renderRegistro(){
-    const reg=getRegistro();
-    const emptyEl=$('vcls-registro-empty'), tableWrap=$('vcls-registro-table-wrap'), tbody=$('vcls-registro-tbody');
-    if(!emptyEl||!tableWrap||!tbody) return;
-    if(!reg.length){emptyEl.style.display='';tableWrap.style.display='none';return;}
-    emptyEl.style.display='none'; tableWrap.style.display='block';
-    tbody.innerHTML=reg.map((r,i)=>{
-      const hasPDF=!!(r.rows&&r.rows.length);
-      const pdfBtn='<button class="btn btn-blue btn-sm vcls-reg-dl" data-idx="'+i+'" '
-        +(hasPDF?'':'disabled title="Rigenera il verbale per abilitare" style="opacity:.4;cursor:not-allowed;" ')
-        +'style="font-size:10px;padding:3px 8px;">\ud83d\udcc4 PDF</button> '
-        +(currentUser&&currentUser.role==='admin'
-          ?'<button class="btn btn-ghost btn-sm vcls-reg-del" data-idx="'+i+'" '
-          +'style="font-size:10px;padding:3px 7px;color:var(--red);border-color:var(--red);" title="Elimina voce (solo admin)">\u2715</button>'
-          :'');
-      const bg=i%2?'background:rgba(255,255,255,.06);':'';
-      return '<tr style="'+bg+';border-bottom:1px solid var(--border);">'
-        +'<td style="padding:6px 10px;font-weight:600;">'
-        +esc(r.num)+'</td>'
-        +'<td style="padding:6px 10px;">'+esc(r.data)+'</td>'
-        +'<td style="padding:6px 10px;">'+esc(r.lab)+'</td>'
-        +'<td style="padding:6px 10px;font-size:10px;">'+esc(r.icmNome)+'</td>'
-        +'<td style="padding:6px 10px;text-align:right;font-weight:600;">'+esc(String(r.cubetti))+'</td>'
-        +'<td style="padding:6px 10px;font-size:10px;">'+esc(r.wbs_list)+'</td>'
-        +'<td style="padding:6px 10px;font-size:10px;">'+esc(r.verbs_range)+'</td>'
-        +'<td style="padding:6px 10px;font-size:10px;color:var(--muted);">'+esc(r.generato)+'</td>'
-        +'<td style="padding:6px 8px;white-space:nowrap;">'+pdfBtn+'</td>'
-        +'</tr>';
-    }).join('');
-    // Bind PDF download
-    tbody.querySelectorAll('.vcls-reg-dl:not([disabled])').forEach(btn=>{
-      btn.addEventListener('click', async()=>{
-        const reg2=getRegistro();
-        const entry=reg2[+btn.dataset.idx];
-        if(!entry||!entry.rows||!entry.rows.length){
-          alert('Dati non disponibili. Rigenera il verbale dalla sezione filtri per abilitare il download.');
-          return;
-        }
-        const origTxt=btn.textContent;
-        btn.disabled=true; btn.textContent='\u23f3';
-        try {
-          if(typeof PDFLib==='undefined') throw new Error('pdf-lib non caricato. Ricarica la pagina.');
-          const {PDFDocument,rgb,StandardFonts}=PDFLib;
-          const rows2=entry.rows.map(r=>({...r,getto:r.getto?new Date(r.getto):null}));
-          const dv=entry.dataISO?new Date(entry.dataISO+'T12:00'):new Date();
-          const pdfBytes=await buildVerbalePDF(PDFDocument,rgb,StandardFonts,{
-            num:entry.num, dataVerbale:dv,
-            luogo:entry.luogo||'\u2014', icmNome:entry.icmNome||'\u2014',
-            labNome:entry.labNome||'\u2014', labRagione:entry.labRagione||entry.lab||'\u2014',
-            rows:rows2, giorni:entry.giorni||28
-          });
-          const blob=new Blob([pdfBytes],{type:'application/pdf'});
-          const a=document.createElement('a');
-          a.href=URL.createObjectURL(blob);
-          a.download='Verbale_n'+entry.num+'_'+(entry.lab||'lab').replace(/[\s\/\\]+/g,'_').replace(/[^a-zA-Z0-9_-]/g,'')+'.pdf';
-          document.body.appendChild(a); a.click(); document.body.removeChild(a);
-          setTimeout(()=>URL.revokeObjectURL(a.href),5000);
-        } catch(e){
-          alert('Errore durante la generazione: '+e.message);
-          console.error(e);
-        }
-        btn.disabled=false; btn.textContent=origTxt;
-      });
-    });
-    tbody.querySelectorAll('.vcls-reg-del').forEach(btn=>{
-      btn.addEventListener('click',()=>{
-        if(!currentUser||currentUser.role!=='admin'){alert('Solo gli amministratori possono eliminare le voci.');return;}
-        if(!confirm('Eliminare questa voce dal registro?')) return;
-        let reg3=getRegistro();
-        reg3.splice(+btn.dataset.idx,1);
-        saveRegistro(reg3); renderRegistro();
-      });
-    });
-  }
-
-  const regExcelBtn=$('btn-vcls-reg-excel');
-  if(regExcelBtn) regExcelBtn.addEventListener('click',()=>{
-    const reg=getRegistro();
-    if(!reg.length){alert('Nessun verbale salvato nel registro.');return;}
-    const wb2=XLSX.utils.book_new();
-    const data=[['N\u00b0 Verbale','Data','Laboratorio','Per ICM','N\u00b0 Cubetti','WBS','Verbali VP','Generato il']];
-    reg.forEach(r=>data.push([r.num,r.data,r.lab,r.icmNome,r.cubetti,r.wbs_list,r.verbs_range,r.generato]));
-    const ws=XLSX.utils.aoa_to_sheet(data);
-    ws['!cols']=[{wch:12},{wch:12},{wch:18},{wch:22},{wch:12},{wch:20},{wch:32},{wch:16}];
-    XLSX.utils.book_append_sheet(wb2,ws,'Registro Verbali');
-    XLSX.writeFile(wb2,'Registro_Verbali_CLS.xlsx');
-  });
-  const regClearBtn=$('btn-vcls-reg-clear');
-  if(regClearBtn){
-    // Mostra il pulsante solo agli admin
-    if(!currentUser || currentUser.role !== 'admin') regClearBtn.style.display='none';
-    regClearBtn.addEventListener('click',()=>{
-      if(!currentUser || currentUser.role !== 'admin'){ alert('Solo gli amministratori possono azzerare il registro.'); return; }
-      if(!confirm('Svuotare il registro verbali? Questa azione non si può annullare.')) return;
-      saveRegistro([]); renderRegistro();
-    });
-  }
-  setTimeout(renderRegistro,400);
-
-  // ── Genera PDF ──
-  $('btn-vcls-docx').addEventListener('click',()=>{
-    window._genDocx=true;
-    document.getElementById('btn-vcls-pdf').click();
-  });
-  $('btn-vcls-pdf').addEventListener('click', async()=>{
-    if(!filtered.length){vclsSt('Nessun dato.','error');return;}
-    const numEl=$('vcls-num'), dataEl=$('vcls-data'), luogoEl=$('vcls-luogo');
-    const icmEl=$('vcls-icm-nome'), labNomeEl=$('vcls-lab-nome'), labRagEl=$('vcls-lab-ragione');
-    const baseNum=numEl?parseInt(numEl.value)||0:0;
-    const dataVerbale=dataEl&&dataEl.value?new Date(dataEl.value+'T12:00'):new Date();
-    const luogo=luogoEl?luogoEl.value.trim()||'—':'—';
-    const icmNome=icmEl?icmEl.value.trim()||'—':'—';
-    const labNome=labNomeEl?labNomeEl.value.trim()||'—':'—';
-    const labRagDef=labRagEl?labRagEl.value.trim()||'—':'—';
-    const btn=$('btn-vcls-pdf');
-    btn.disabled=true; btn.textContent='⏳ Generazione...';
-    vclsSt('⏳ Generazione PDF in corso...','info');
-    try {
-      if(typeof PDFLib==='undefined') throw new Error('pdf-lib non caricato. Ricarica la pagina.');
-      const {PDFDocument,rgb,StandardFonts}=PDFLib;
-      const activeRows=filtered.filter(r=>selVerbs.size===0||selVerbs.has(r.verb));
-      if(!activeRows.length){vclsSt('Nessun prelievo selezionato.','error');btn.disabled=false;btn.textContent='Genera PDF Verbale';return;}
-      const activeLabs={};
-      activeRows.forEach(r=>{if(!activeLabs[r.lab])activeLabs[r.lab]=[];activeLabs[r.lab].push(r);});
-      const labsArr=Object.entries(activeLabs);
-      const regCheck=getRegistro();
-      const clashes=[];
-      labsArr.forEach(([lab],i)=>{
-        const n=baseNum?baseNum+i:i+1;
-        const c=regCheck.find(r=>Number(r.num)===n&&r.lab!==lab);
-        if(c) clashes.push('N\u00b0 '+n+' \u2192 vorresti assegnarlo a «'+lab+'» ma \u00e8 gi\u00e0 usato per «'+c.lab+'»');
-      });
-      if(clashes.length){
-        const proceed=confirm('⚠ Attenzione — possibile numero di verbale duplicato:\n\n'+clashes.join('\n')+'\n\nOgni verbale dovrebbe avere un numero unico. Vuoi generare comunque?');
-        if(!proceed){vclsSt('Generazione annullata: correggi il N° verbale iniziale per evitare duplicati.','error');btn.disabled=false;btn.textContent='Genera PDF Verbale';return;}
-      }
-      const zip=new JSZip();
-      const regEntries=[];
-      for(let i=0;i<labsArr.length;i++){
-        const [lab,rows]=labsArr[i];
-        const labNum=baseNum?baseNum+i:i+1;
-        const giorni=getGiorni();
-        const labNomeKey='vcls-labnome-'+lab.replace(/[^a-zA-Z0-9]/g,'_');
-        const labNomeSpecific=(document.getElementById(labNomeKey)||{}).value||labNome||'—';
-        const bytes=await buildVerbalePDF(PDFDocument,rgb,StandardFonts,{num:labNum,dataVerbale,luogo,icmNome,labNome:labNomeSpecific,labRagione:lab||labRagDef,rows,giorni});
-        zip.file('Verbale_n'+labNum+'_'+lab.replace(/[\s\/\\]+/g,'_').replace(/[^a-zA-Z0-9_-]/g,'')+'.pdf',bytes);
-        const wbsSet=[...new Set(rows.map(r=>r.wbs))].sort().join(', ');
-        const verbs=rows.map(r=>r.verb).sort();
-        regEntries.push({
-          num:String(labNum), data:fmtD(dataVerbale), lab, icmNome,
-          cubetti:rows.length, wbs_list:wbsSet,
-          verbs_range:verbs.length?verbs[0]+(verbs.length>1?' \u2192 '+verbs[verbs.length-1]:''):'',
-          generato:new Date().toLocaleDateString('it-IT')+' '+new Date().toLocaleTimeString('it-IT').slice(0,5),
-          dataISO:dateToISO(dataVerbale), luogo, labNome, labRagione:lab||labRagDef, giorni,
-          rows:rows.map(r=>({ddt:r.ddt,forn:r.forn,wbs:r.wbs,parte:r.parte,mix:r.mix,rck:r.rck,verb:r.verb,getto:r.getto?r.getto.toISOString():null}))
-        });
-      }
-      const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE'});
-      const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-      a.download='Verbali_CLS_n'+(baseNum||1)+'.zip';
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      setTimeout(()=>URL.revokeObjectURL(a.href),6000);
-      addToRegistro(regEntries);
-      vclsSt('Verbali generati e salvati nel registro!','success');
-      // Scarica anche DOCX se richiesto
-      if(window._genDocx){
-        window._genDocx=false;
-        vclsSt('\u23f3 Generazione Word...','info');
-        let wordOk=0;
-        for(let i=0;i<labsArr.length;i++){
-          const [lab,rows]=labsArr[i];
-          const labNum=baseNum?baseNum+i:i+1;
-          const labNomeKey2='vcls-labnome-'+lab.replace(/[^a-zA-Z0-9]/g,'_');
-          const labNomeSpec2=(document.getElementById(labNomeKey2)||{}).value||labNome||'\u2014';
-          const giorni2=getGiorni();
-          try{
-            const docBlob=await buildVerbaleDocx({num:labNum,dataVerbale,luogo,icmNome,labNome:labNomeSpec2,labRagione:lab||labRagDef,rows,giorni:giorni2});
-            const fname='Verbale_n'+labNum+'_'+lab.replace(/[\s\/\\]+/g,'_').replace(/[^a-zA-Z0-9_-]/g,'')+'.docx';
-            const a2=document.createElement('a');a2.href=URL.createObjectURL(docBlob);
-            a2.download=fname;document.body.appendChild(a2);a2.click();document.body.removeChild(a2);
-            setTimeout(()=>URL.revokeObjectURL(a2.href),8000);
-            wordOk++;
-          }catch(e){console.error('DOCX error:',e);vclsSt('Errore Word: '+e.message,'error');}
-          await new Promise(r=>setTimeout(r,400)); // pausa tra download
-        }
-        if(wordOk>0) vclsSt('\u2705 '+wordOk+' file Word scaricati!','success');
-      }
-    } catch(e){vclsSt('Errore: '+e.message,'error');console.error(e);}
-    btn.disabled=false; btn.textContent='Genera PDF Verbale';
-  });
-
-  async function buildVerbalePDF(PDFDocument,rgb,StandardFonts,{num,dataVerbale,luogo,icmNome,labNome,labRagione,rows,giorni=28}){
-    const doc=await PDFDocument.create();
-    const fontR=await doc.embedFont(StandardFonts.Helvetica);
-    const fontB=await doc.embedFont(StandardFonts.HelveticaBold);
-    const PW=841.89, PH=595.28, ML=36, MR=36, MT=32, MB=32;  // orizzontale
-    const UW=PW-ML-MR;
-    const BLACK=rgb(0,0,0),GREY=rgb(0.45,0.45,0.45),LGREY=rgb(0.72,0.72,0.72);
-    const WHITE=rgb(1,1,1),HDR_BG=rgb(0.08,0.15,0.28);
-    const ROW_EVEN=rgb(0.93,0.96,0.99),ROW_ODD=WHITE;
-    // Colonne dinamiche: calcola larghezza in base al contenuto reale
-    const HEADS=['N°','VP','Data','Maturazione','Mix','Rck','Impianto betonaggio','DDT','WBS',"Parte d'opera"];
-    const SZ=7; // font size celle
-
-    const NO_WRAP_COLS=[0,1,2,3,5,7,8]; // colonne senza wrapping (3 = Maturazione, è una data)
-    function measureCol(colIdx,allRows2){
-      // Misura la larghezza massima tra header e tutte le celle di questa colonna
-      const header=HEADS[colIdx];
-      let maxW=fontB.widthOfTextAtSize(header,SZ)+6;
-      allRows2.forEach(r=>{
-        const maturR = giorni===7 ? r.matur7 : r.matur28;
-        const cells=[String(allRows2.indexOf(r)+1),r.verb,fmtD(r.getto),fmtD(maturR),r.mix,r.rck,r.forn,r.ddt,r.wbs,r.parte];
-        const txt=String(cells[colIdx]||'');
-        // Per colonne no-wrap: misura tutta la stringa
-        let wMeas;
-        if(NO_WRAP_COLS.includes(colIdx)){
-          wMeas=fontR.widthOfTextAtSize(txt,SZ)+8;
-        } else {
-          const words=txt.split(' '); let acc='';
-          for(const w of words){
-            const t2=acc?(acc+' '+w):w;
-            if(fontR.widthOfTextAtSize(t2,SZ)<=UW*0.35) acc=t2; else break;
-          }
-          wMeas=fontR.widthOfTextAtSize(acc||txt.slice(0,20),SZ)+8;
-        }
-        if(wMeas>maxW) maxW=wMeas;
-      });
-      return maxW;
-    }
-
-    // Calcola larghezze colonne in base al contenuto
-    const CW_MIN=[16,80,46,46,28,22,0,28,22,0]; // minimi assoluti — VP, Data e Maturazione no-wrap
-    const CW=HEADS.map((_,i)=>measureCol(i,rows));
-    CW.forEach((v,i)=>{if(CW_MIN[i]&&v<CW_MIN[i])CW[i]=CW_MIN[i];});
-    // Scala proporzionalmente per riempire UW
-    const cwScale=UW/CW.reduce((a,b)=>a+b,0);
-    CW.forEach((v,i)=>CW[i]=Math.round(v*cwScale*10)/10);
-    // Piccola correzione finale per errori di arrotondamento
-    const cwDiff=UW-CW.reduce((a,b)=>a+b,0);
-    CW[CW.length-1]+=cwDiff; // aggiungi residuo all'ultima colonna
-
-    const ROW_H=18,HEAD_H=20;
-    let page=null,y=0;
-
-    function newPage(){page=doc.addPage([PW,PH]);y=PH-MT;drawPageHeader();}
-    function drawPageHeader(){
-      const hH=60;
-      page.drawRectangle({x:ML,y:y-hH,width:UW,height:hH,color:WHITE,borderColor:BLACK,borderWidth:0.7});
-      const logoW=68;
-      page.drawLine({start:{x:ML+logoW,y:y},end:{x:ML+logoW,y:y-hH},thickness:0.7,color:BLACK});
-      page.drawText('ICM',{x:ML+12,y:y-26,size:20,font:fontB,color:rgb(0.85,0.08,0.08)});
-      page.drawText('S.p.A.',{x:ML+14,y:y-40,size:7,font:fontR,color:GREY});
-      const rBoxW=118;
-      page.drawLine({start:{x:PW-MR-rBoxW,y:y},end:{x:PW-MR-rBoxW,y:y-hH},thickness:0.7,color:BLACK});
-      page.drawLine({start:{x:ML+logoW,y:y-30},end:{x:PW-MR-rBoxW,y:y-30},thickness:0.7,color:BLACK});
-      const cx=ML+logoW+6;
-      page.drawText('LINEA POTENZA\u2013METAPONTO',{x:cx,y:y-12,size:7.5,font:fontB,color:BLACK});
-      page.drawText('INTERVENTI DI VELOCIZZAZIONE NELLA TRATTA GRASSANO-BERNALDA',{x:cx,y:y-22,size:6,font:fontR,color:BLACK});
-      page.drawText('VERBALE DI CONSEGNA CALCESTRUZZI',{x:cx+25,y:y-44,size:8.5,font:fontB,color:BLACK});
-      const bx=PW-MR-rBoxW+4;
-      page.drawLine({start:{x:PW-MR-rBoxW,y:y-30},end:{x:PW-MR,y:y-30},thickness:0.7,color:BLACK});
-      page.drawText('Mod:',{x:bx,y:y-10,size:6.5,font:fontR,color:BLACK});
-      page.drawText('MD-0789-CCLS-Q-0',{x:bx+24,y:y-10,size:6.5,font:fontB,color:BLACK});
-      page.drawText('N\u00b0',{x:bx,y:y-44,size:6.5,font:fontR,color:BLACK});
-      page.drawText(String(num),{x:bx+16,y:y-44,size:9,font:fontB,color:BLACK});
-      page.drawText('del',{x:bx+55,y:y-44,size:6.5,font:fontR,color:BLACK});
-      page.drawText(fmtD(dataVerbale),{x:bx+69,y:y-44,size:8,font:fontB,color:BLACK});
-      y-=hH+16;
-    }
-
-    // Wrapping testo su piu righe
-    function wrapLines(s,f,sz,w){
-      const mW=w-6; s=String(s||'');
-      if(!s) return [''];
-      if(f.widthOfTextAtSize(s,sz)<=mW) return [s];
-      const result=[]; let cur='';
-      // Split per spazi e trattini mantenendo il separatore
-      const tokens=s.split(/(\s+|[-/])/);
-      for(const tok of tokens){
-        if(!tok) continue;
-        const test=cur+tok;
-        if(f.widthOfTextAtSize(test,sz)<=mW){
-          cur=test;
-        } else {
-          if(cur.trim()) result.push(cur.trim());
-          // Se il token stesso e' troppo lungo, spezza carattere per carattere
-          if(f.widthOfTextAtSize(tok,sz)>mW){
-            let t2='';
-            for(const ch of tok){
-              if(f.widthOfTextAtSize(t2+ch,sz)<=mW) t2+=ch;
-              else { if(t2) result.push(t2); t2=ch; }
-            }
-            cur=t2;
-          } else {
-            cur=tok;
-          }
-        }
-      }
-      if(cur.trim()) result.push(cur.trim());
-      return result.length?result:[''];
-    }
-
-    function cellH(t,f,sz,w,nw){
-      const lines=nw?[String(t||'')]:wrapLines(t,f,sz,w);
-      return Math.max(14,lines.length*sz*1.45+4);
-    }
-
-    function txtCell(t,x,cy,w,h,f,sz,c,align,noWrap){
-      align=align||'left';
-      const lines=noWrap?[String(t||'')]:wrapLines(t,f,sz,w);
-      const ld=sz*1.45;
-      const totalH=(lines.length-1)*ld;
-      let startY=cy+h/2+totalH/2-sz*0.3;
-      for(const line of lines){
-        const tw=f.widthOfTextAtSize(line,sz);
-        let tx=x+3;
-        if(align==='center') tx=x+(w-tw)/2;
-        if(align==='right') tx=x+w-tw-3;
-        page.drawText(line,{x:tx,y:startY,size:sz,font:f,color:c});
-        startY-=ld;
-      }
-    }
-
-    function drawTableHeader(){
-      let x=ML;
-      CW.forEach((w,ci)=>{
-        page.drawRectangle({x,y:y-HEAD_H,width:w,height:HEAD_H,color:HDR_BG,borderColor:LGREY,borderWidth:0.35});
-        txtCell(HEADS[ci],x,y-HEAD_H,w,HEAD_H,fontB,7,WHITE,'center',true);
-        x+=w;
-      });
-      y-=HEAD_H;
-    }
-
-    function drawDataRow(r,idx){
-      const bg=idx%2===0?ROW_ODD:ROW_EVEN;
-      const maturR = giorni===7 ? r.matur7 : r.matur28;
-      const cells=[String(idx+1),r.verb,fmtD(r.getto),fmtD(maturR),r.mix,r.rck,r.forn,r.ddt,r.wbs,r.parte];
-      const aligns=['center','left','center','center','left','center','left','center','center','left'];
-      // Colonne che non devono mai andare a capo (codici compatti)
-      const noWrap=[true,true,true,true,false,true,false,true,true,false];
-      // Altezza riga = la cella piu alta (solo colonne con wrapping)
-      const rowH=Math.max(14,...cells.map((cell,ci)=>cellH(cell,fontR,7,CW[ci],noWrap[ci])));
-      let x=ML;
-      CW.forEach((w,ci)=>{
-        page.drawRectangle({x,y:y-rowH,width:w,height:rowH,color:bg,borderColor:LGREY,borderWidth:0.25});
-        txtCell(cells[ci],x,y-rowH,w,rowH,fontR,7,BLACK,aligns[ci],noWrap[ci]);
-        x+=w;
-      });
-      y-=rowH;
-      return rowH;
-    }
-    function checkBreak(rowH){if(y-(rowH||18)<MB+130){newPage();drawTableHeader();}}
-
-    newPage();
-    page.drawText('Data/Ora:',{x:ML,y,size:8,font:fontB,color:BLACK});
-    page.drawText(fmtD(dataVerbale),{x:ML+52,y,size:8,font:fontR,color:BLACK});
-    page.drawText('Luogo della consegna:',{x:ML+200,y,size:8,font:fontB,color:BLACK});
-    page.drawText(luogo,{x:ML+318,y,size:8,font:fontR,color:BLACK});
-    y-=18;
-    page.drawText('PRESENTI:',{x:ML,y,size:8,font:fontB,color:BLACK}); y-=13;
-    // Il nome parte subito dopo l'etichetta più lunga, non a una colonna fissa e lontana:
-    // così resta vicino ai due punti qualunque sia il testo dell'etichetta.
-    const NX=ML+Math.max(fontR.widthOfTextAtSize('per ICM:',8),fontR.widthOfTextAtSize('per il Laboratorio:',8))+8;
-    page.drawText('per ICM:',{x:ML,y,size:8,font:fontR,color:BLACK});
-    page.drawText(icmNome,{x:NX,y,size:8,font:fontB,color:BLACK}); y-=13;
-    page.drawText('per il Laboratorio:',{x:ML,y,size:8,font:fontR,color:BLACK});
-    page.drawText(labNome,{x:NX,y,size:8,font:fontB,color:BLACK}); y-=16;
-    // Un'unica frase su una riga sola: in orizzontale c'è spazio, niente più
-    // interruzione a metà frase con la seconda parte incollata al margine sinistro.
-    {
-      let xN=ML;
-      const seg=(txt,f,sz)=>{ page.drawText(txt,{x:xN,y,size:sz,font:f,color:BLACK}); xN+=f.widthOfTextAtSize(txt,sz); };
-      seg('si \u00e8 provveduto alla consegna al Laboratorio ',fontR,8);
-      seg(labRagione+' ',fontB,9);
-      seg('di n. ',fontR,8);
-      seg(rows.length+' ('+numToWords(rows.length)+') ',fontB,9);
-      seg('coppie di cubetti di conglomerato cementizio confezionati in cantiere e di seguito elencati:',fontR,8);
-    }
-    y-=16;
-    drawTableHeader();
-    rows.forEach((r,i)=>{const rh=drawDataRow(r,i);checkBreak(rh);});
-    y-=14;
-    if(y<MB+100){newPage();y-=8;}
-    // Stesso principio della frase di consegna: un unico paragrafo che va a capo
-    // da solo riempiendo ogni riga, invece di due frasi ciascuna sulla propria riga
-    // a prescindere da quanto spazio resta.
-    {
-      const chiusura='per essere sottoposti alla prova di resistenza a compressione (per ogni provino) a '+giorni+' giorni. '
-        +'Perch\u00e9 ci\u00f2 consti, si \u00e8 redatto in unico originale il presente verbale che viene letto, confermato e sottoscritto dagli intervenuti.';
-      wrapLines(chiusura,fontR,8,UW).forEach(line=>{ page.drawText(line,{x:ML,y,size:8,font:fontR,color:BLACK}); y-=13; });
-    }
-    page.drawText('Note:',{x:ML,y,size:8,font:fontB,color:BLACK});
-    y-=36;
-    // Se il verbale ha poche righe, il foglio resterebbe per metà vuoto: le firme
-    // scendono verso il fondo invece di restare incollate subito sotto il testo.
-    const yFirme=MB+98;
-    if(y>yFirme) y=yFirme;
-    if(y<MB+70){newPage();y-=8;}
-    const col0W=UW*0.22,colW=(UW-col0W)/2;   // solo ICM e Laboratorio
-    const firmeH=[16,20,32];
-    ['DESCRIZIONE','ICM','Laboratorio'].forEach((label,ci)=>{
-      const cx=ci===0?ML:ML+col0W+(ci-1)*colW, cw=ci===0?col0W:colW;
-      page.drawRectangle({x:cx,y:y-firmeH[0],width:cw,height:firmeH[0],color:ci===0?rgb(0.88,0.88,0.88):rgb(0.93,0.93,0.93),borderColor:BLACK,borderWidth:0.5});
-      page.drawText(label,{x:cx+4,y:y-firmeH[0]+5,size:8,font:fontB,color:BLACK});
-    });
-    y-=firmeH[0];
-    const nomValues=['',icmNome,labNome];
-    ['NOMINATIVO','',''].forEach((label,ci)=>{
-      const cx=ci===0?ML:ML+col0W+(ci-1)*colW, cw=ci===0?col0W:colW;
-      page.drawRectangle({x:cx,y:y-firmeH[1],width:cw,height:firmeH[1],color:WHITE,borderColor:BLACK,borderWidth:0.5});
-      if(ci===0) page.drawText('NOMINATIVO',{x:cx+4,y:y-firmeH[1]+6,size:8,font:fontB,color:BLACK});
-      else if(nomValues[ci]){let s=nomValues[ci];while(s.length>1&&fontR.widthOfTextAtSize(s,7.5)>cw-8)s=s.slice(0,-1);if(s!==nomValues[ci])s=s.slice(0,-1)+'\u2026';page.drawText(s,{x:cx+4,y:y-firmeH[1]+6,size:7.5,font:fontR,color:BLACK});}
-    });
-    y-=firmeH[1];
-    ['FIRMA','',''].forEach((label,ci)=>{
-      const cx=ci===0?ML:ML+col0W+(ci-1)*colW, cw=ci===0?col0W:colW;
-      page.drawRectangle({x:cx,y:y-firmeH[2],width:cw,height:firmeH[2],color:WHITE,borderColor:BLACK,borderWidth:0.5});
-      if(ci===0) page.drawText('FIRMA',{x:cx+4,y:y-firmeH[2]+20,size:8,font:fontB,color:BLACK});
-    });
-    return await doc.save();
-  }
-
-})();
 
 // ══════════════════════════════════════════════
 // SEZIONE FIRMA PDF
@@ -14852,7 +13817,7 @@ setTool("erase");
   /* ---------- CONFIG condivisa (laboratori, miscele, formato, utenti→lab) ---------- */
   let lastCfgSig='';
   function currentConfig(){
-    return { labs:db.labs, mixes:db.mixes, imprese:db.imprese||[], fornitori:db.fornitori||[], wbs:db.wbs||[], mixCfg:db.mixCfg||{}, mid:midPart(), midMalta:midMalta(), width:db.cfg.width||5, labUsers:db.labUsers||{}, sezUtenti:db.sezUtenti||{}, deleted:tombs(), required:reqCfg(), fanghi:db.fanghi||{}, consNum:db.consNum||{icm:0,dl:0} };
+    return { labs:db.labs, mixes:db.mixes, imprese:db.imprese||[], fornitori:db.fornitori||[], wbs:db.wbs||[], mixCfg:db.mixCfg||{}, mid:midPart(), midMalta:midMalta(), width:db.cfg.width||5, labUsers:db.labUsers||{}, sezUtenti:db.sezUtenti||{}, deleted:tombs(), required:reqCfg(), fanghi:db.fanghi||{}, consNum:db.consNum||{icm:0,dl:0}, consUsati:db.consUsati||{icm:{}} };
   }
   function applyConfig(c){
     if(!c||typeof c!=='object')return false;
@@ -14865,6 +13830,7 @@ setTool("erase");
     if(c.mixCfg&&typeof c.mixCfg==='object'){ if(JSON.stringify(c.mixCfg)!==JSON.stringify(db.mixCfg||{})){db.mixCfg=c.mixCfg;changed=true;} }
     // limiti delle prove sui fanghi: valgono per tutti, non per singola miscela
     if(c.fanghi&&typeof c.fanghi==='object'){ if(JSON.stringify(c.fanghi)!==JSON.stringify(db.fanghi||{})){db.fanghi=c.fanghi;changed=true;} }
+    if(c.consUsati&&typeof c.consUsati==='object'){ if(JSON.stringify(c.consUsati)!==JSON.stringify(db.consUsati||{icm:{}})){db.consUsati=c.consUsati;changed=true;} }   // 39.0
     if(c.consNum&&typeof c.consNum==='object'){ if(JSON.stringify(c.consNum)!==JSON.stringify(db.consNum||{})){db.consNum=Object.assign({icm:0,dl:0},c.consNum);changed=true;} }
     if(c.mid!=null && c.mid!==db.cfg.mid){ db.cfg.mid=c.mid; changed=true; }
     if(c.midMalta!=null && c.midMalta!==db.cfg.midMalta){ db.cfg.midMalta=c.midMalta; changed=true; }
@@ -14962,7 +13928,7 @@ setTool("erase");
   /* ---------- BRIDGE per il pannello amministratore ---------- */
   window.RegAdmin={
     getLabs:()=>db.labs.slice(),
-    getMixes:()=>db.mixes.slice(),
+    getMixes:()=>db.mixes.slice().sort(mixCmp),   // 39.3: in ordine GB1, GB3 …
     getLabUsers:()=>Object.assign({},db.labUsers||{}),
     getFormat:()=>({mid:midPart(),width:db.cfg.width||5}),
     addLab:(name)=>{ name=(name||'').trim(); if(name&&!db.labs.includes(name)){db.labs.push(name);pushConfig();refreshAll();} return db.labs.slice(); },
@@ -15473,7 +14439,7 @@ setTool("erase");
   function distinctWbs(){ const set={}; (db.wbs||[]).forEach(w=>{ w=(w||'').trim(); if(w)set[w]=1; }); db.entries.forEach(e=>{ const w=(e.wbs||'').trim(); if(w)set[w]=1; }); return Object.keys(set).sort(); }
   function refreshMix(sel){
     const cur = (sel!=null) ? sel : comboVal('reg-mix','reg-mix-other');
-    fillCombo('reg-mix', db.mixes.slice(), recentValues('mix',6));
+    fillCombo('reg-mix', db.mixes.slice().sort(mixCmp), recentValues('mix',6));   // 39.3
     setCombo('reg-mix','reg-mix-other', cur);
   }
   function refreshWbs(sel){
@@ -15559,7 +14525,7 @@ setTool("erase");
       per[mix][lab].mc+=q;
       TK.forEach(k=>{ const t=e.tests&&e.tests[k]; if(t&&t.on) per[mix][lab][k]++; });
     });
-    const keys=Object.keys(mc).sort((a,b)=>mc[b]-mc[a]);
+    const keys=Object.keys(mc).sort(mixCmp);   // 39.3: GB1, GB3, GB5 … (prima: per m³)
     const labs=Object.keys(labSet).sort();
     if(tot) tot.innerHTML = keys.length
       ? ('Totale '+R.etichetta+' '+(allLabs?'(tutti i laboratori)':'('+esc(curLab)+')')+(fWbs?(' · WBS '+esc(fWbs)):'')+': <b style="color:var(--accent);">'+round1(total)+' m³</b> · '+keys.length+' mix')
@@ -15621,7 +14587,7 @@ setTool("erase");
   function isPrelievo(e){ return (e.prelievo!=null) ? !!e.prelievo : !!String(e.verbale||'').trim(); }
   function wrepLabTable(lab,days){
     const rows=db.entries.filter(e=>(e.lab||'')===lab && (days.indexOf(e.data||'')>=0 || (isPrelievo(e) && days.indexOf(dataPrel(e))>=0)));
-    const mixes=Array.from(new Set(rows.map(e=>(e.mix||'(senza mix)')))).sort();
+    const mixes=Array.from(new Set(rows.map(e=>(e.mix||'(senza mix)')))).sort(mixCmp);   // 39.3
     if(!mixes.length) return '<div class="wrep-none">Nessuna registrazione in questa settimana.</div>';
     const DOW=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
     // Larghezze fisse: i sette giorni hanno tutti la stessa dimensione, indipendentemente
@@ -15772,7 +14738,7 @@ setTool("erase");
   }
   function guideLabHtml(lab,titlePrefix){
     const t=($('reg-data')?$('reg-data').value:'')||todayISO();
-    const mm=guideLabToday(lab); const keys=Object.keys(mm).sort();
+    const mm=guideLabToday(lab); const keys=Object.keys(mm).sort(mixCmp);   // 39.3
     let h=guideHeader(titlePrefix||lab, t);
     if(!keys.length){ h+='<div class="reg-guide-list"><div style="color:var(--muted);">Nessuna registrazione oggi.</div></div>'; return h; }
     h+='<div class="reg-guide-list">'+keys.map(m=>{
@@ -15890,7 +14856,7 @@ setTool("erase");
     const mm=guideMixesToday(wbs);
     const keys=Object.keys(mm);
     if(keys.length){
-      html+='<div class="reg-guide-list">'+keys.sort().map(m=>{
+      html+='<div class="reg-guide-list">'+keys.sort(mixCmp).map(m=>{
         const wk = (mixCfgOf(m).sett>0) ? (weeklyDone(wbs,m)?'<span class="reg-guide-ok">settim. ✓</span>':'<span class="reg-guide-warn">settim. ⚠</span>') : '';
         const ar = mm[m].aria ? '<span class="reg-guide-ok">aria ✓</span>' : '<span class="reg-guide-warn">aria ⚠</span>';
         return '<div class="reg-gline">'+esc(m)+': <b>'+round1(mm[m].mc)+' m³</b> · '+prelBtn(mm[m].cnt,curLab,m,wbs)+' '+wk+' '+ar+'</div>';
@@ -16647,6 +15613,8 @@ setTool("erase");
   // confronto "naturale": spezza il testo in parti (numeri e lettere) e confronta
   // i numeri come numeri. Così 14/0078 viene prima di 14/002277 e 6325/1 prima di 6330.
   const _NUMONLY=/^-?\d+([.,]\d+)?$/;
+  // 39.3 · miscele in ordine naturale: GB1, GB3, GB5 … GB10, GB14 (non GB10 prima di GB5); maiuscole indifferenti
+  function mixCmp(a,b){ const r=natCmp(String(a==null?'':a).toUpperCase(), String(b==null?'':b).toUpperCase()); return r || String(a).localeCompare(String(b)); }
   function natCmp(va,vb){
     va=String(va==null?'':va).trim(); vb=String(vb==null?'':vb).trim();
     if(va===vb) return 0;
@@ -17126,7 +16094,11 @@ setTool("erase");
   // Elenca i prelievi la cui maturazione (7 o 28 giorni) cade nella settimana successiva,
   // più quelli già scaduti e non ancora provati. Pensato da mandare ai laboratori.
   /* ── Consegne: elenco raggruppato per WBS ── */
-  let _cSel={}, _cMode='icm';
+  let _cSel={}, _cMode='icm', _cCerca='', _cUltimo=null;   // 39.1: ricerca e ultima riga cliccata (Maiusc + clic)
+  function filtraCerca(righe){   // 39.1: verbale, WBS, miscela, laboratorio
+    const q=String(_cCerca||'').toLowerCase().trim(); if(!q) return righe;
+    return righe.filter(r=>[r.e.verbale,r.wbs,r.e.mix,r.e.lab].join(' ').toLowerCase().indexOf(q)>=0);
+  }
   let _consNumAuto='';   // ultimo valore proposto in automatico nel campo N° verbale
   let _consLabNome={};   // per laboratorio: chi firma per quel laboratorio (resta fra un invio e l'altro)
   // Le righe su cui ragionare per il suggerimento: quelle selezionate se ce ne sono,
@@ -17232,6 +16204,8 @@ setTool("erase");
     const s2=$('reg-cons-pdf-campi-2'); if(s2) s2.style.display = on ? '' : 'none';
     // La Direzione Lavori non usa il numero di verbale: il campo si nasconde in modalità DL.
     const nw=$('reg-cons-num-w'); if(nw) nw.style.display = (on && _cMode!=='dl') ? 'contents' : 'none';
+    const dv=$('reg-cons-dove'); if(dv) dv.style.display = on ? '' : 'none';   // 39.0
+    avvisoNumConsegna();
   }
   function renderCons(){
     const box=$('reg-cons-list'); if(!box) return;
@@ -17244,10 +16218,15 @@ setTool("erase");
     if($('reg-cons-matur-row')) $('reg-cons-matur-row').style.display = mostraFatti ? 'none' : 'flex';
     if($('reg-cons-oggi-wrap')) $('reg-cons-oggi-wrap').style.display = mostraFatti ? 'none' : 'flex';
     // in rassegna non c'è niente da selezionare o da segnare: quei comandi si nascondono
-    ['reg-cons-all','reg-cons-none','reg-cons-ok'].forEach(id=>{ if($(id)) $(id).style.display = mostraFatti?'none':''; });
+    ['reg-cons-all','reg-cons-none','reg-cons-ok','reg-cons-sel'].forEach(id=>{ if($(id)) $(id).style.display = mostraFatti?'none':''; });
     const inf=$('reg-cons-per-info');
     if(inf && !mostraFatti){ const t=descrizionePeriodo(); inf.textContent=t; inf.style.display=t?'':'none'; }
-    const righe=consDaFare(c,mostraFatti), oggi=dataAnalisi();
+    const righe=filtraCerca(consDaFare(c,mostraFatti)), oggi=dataAnalisi();
+    _cUltimo=null;
+    if(!righe.length && String(_cCerca||'').trim()){   // 39.1: la ricerca non trova niente
+      box.innerHTML='<div class="reg-cons-none" style="color:var(--muted);">— Nessun prelievo con «'+esc(_cCerca.trim())+'». Cancella la ricerca per vederli tutti.</div>';
+      if($('reg-cons-cnt')) $('reg-cons-cnt').textContent=''; if($('reg-cons-sel')) $('reg-cons-sel').textContent=''; return;
+    }
     // «SCADUTO» sulla singola riga deve riferirsi alla stessa data di analisi, non a oggi davvero
     if($('reg-cons-gg-w')) $('reg-cons-gg-w').style.display = (_cMode==='dl'?'none':'');
     if($('reg-cons-tit')) $('reg-cons-tit').textContent = (_cMode==='dl'?'🔬 Consegne DL':'📦 Consegne ICM');
@@ -17270,11 +16249,13 @@ setTool("erase");
       box.innerHTML='<div class="reg-cons-none">'+msg+'</div>';
       if($('reg-cons-cnt')) $('reg-cons-cnt').textContent=''; return;
     }
-    let html='', wbsOra='';
+    const _scroll=box.scrollTop;   // 39.1: rifacendo la lista si resta dov'era
+    let html='', wbsOra='', idx=0;
     righe.forEach(r=>{
       if(r.wbs!==wbsOra){ wbsOra=r.wbs;
         const n=righe.filter(x=>x.wbs===wbsOra).length;
-        html+='<div class="cons-wbs">'+esc(wbsOra)+' <small>'+n+'</small></div>'; }
+        html+='<div class="cons-wbs" data-w="'+esc(wbsOra)+'">'+(mostraFatti?'':'<input type="checkbox" class="cons-wck" title="Seleziona tutta la WBS"/>')
+          +'<span>'+esc(wbsOra)+'</span> <small class="cons-wn">'+n+'</small></div>'; }
       const rp=ripartizione(r.e);
       const nc=(c==='dl'?rp.dl:(c===7?rp.icm7:rp.icm28));
       const sca=r.matur&&r.matur<oggi && !r.fatto;
@@ -17288,21 +16269,42 @@ setTool("erase");
           +'<span class="cons-x">'+esc(r.e.mix||'')+'</span></div>';
         return;
       }
-      html+='<label class="reg-cons-row'+(sca?' sca':'')+'">'
+      html+='<label class="reg-cons-row'+(sca?' sca':'')+'" data-i="'+(idx++)+'" data-w="'+esc(r.wbs)+'">'
         +'<input type="checkbox" data-ck="'+esc(r.e.id)+'"'+(_cSel[r.e.id]?' checked':'')+'/>'
         +'<span class="cons-v">'+esc(r.e.verbale||'')+'</span>'
         +'<span class="cons-c">'+nc+' cub.</span>'
         +'<span class="cons-m">'+(r.matur?('matura '+fmtIt(r.matur)):'')+'</span>'
-        +(sca?'<span class="cons-urg sca">SCADUTO</span>':'')
-        +'<span class="cons-x">'+esc(r.e.mix||'')+'</span></label>';
+        +(sca?'<span class="cons-urg sca">SCADUTO</span>':'<span class="cons-urg"></span>')
+        +'<span class="cons-x" title="'+esc(r.e.mix||'')+'">'+esc(r.e.mix||'')+'</span></label>';
     });
     box.innerHTML=html;
+    box.scrollTop=_scroll;
     box.querySelectorAll('button[data-undo]').forEach(b=>{
       b.onclick=(ev)=>{ ev.preventDefault(); annullaConsegna(b.dataset.undo, canaleCons()); };
     });
-    box.querySelectorAll('input[data-ck]').forEach(cb=>{
-      cb.onchange=()=>{ if(cb.checked)_cSel[cb.dataset.ck]=true; else delete _cSel[cb.dataset.ck]; conta(); aggiornaNumeroVerbale(); };
-    });
+    // 39.1 · un solo gestore: clic = una riga · Maiusc + clic = tutte quelle in mezzo · clic sulla WBS = tutta la WBS
+    const caselle=()=>[...box.querySelectorAll('input[data-ck]')];
+    const imposta=(cb,on)=>{ cb.checked=on; if(on)_cSel[cb.dataset.ck]=true; else delete _cSel[cb.dataset.ck]; };
+    box.onclick=(ev)=>{
+      const testa=ev.target.closest('.cons-wbs');
+      if(testa){
+        const hc=testa.querySelector('.cons-wck'); if(!hc) return;
+        const suCasella=ev.target===hc; if(!suCasella) ev.preventDefault();
+        const cbs=caselle().filter(x=>x.closest('label').dataset.w===testa.dataset.w);
+        const on=suCasella ? hc.checked : !cbs.every(x=>x.checked);
+        cbs.forEach(x=>imposta(x,on)); _cUltimo=null; conta(); aggiornaNumeroVerbale(); return;
+      }
+      const riga=ev.target.closest('label.reg-cons-row'); if(!riga) return;
+      const cb=riga.querySelector('input[data-ck]'); if(!cb) return;
+      const suCasella=ev.target===cb; if(!suCasella) ev.preventDefault();   // la riga: la scelta la fa questo gestore
+      const on=suCasella ? cb.checked : !cb.checked, i=+riga.dataset.i, tutte=caselle();
+      if(ev.shiftKey && _cUltimo!=null && tutte[_cUltimo]){
+        const da=Math.min(i,_cUltimo), a=Math.max(i,_cUltimo);
+        for(let k=da;k<=a;k++) imposta(tutte[k],on);
+        try{ const sel=window.getSelection&&window.getSelection(); if(sel) sel.removeAllRanges(); }catch(_){ }
+      } else imposta(cb,on);
+      _cUltimo=i; conta(); aggiornaNumeroVerbale();
+    };
     conta();
     aggiornaNumeroVerbale();
     function conta(){
@@ -17316,6 +16318,14 @@ setTool("erase");
       const sel=righe.filter(r=>_cSel[r.e.id]);
       const cub=sel.reduce((s,r)=>{const rp=ripartizione(r.e); return s+(c==='dl'?rp.dl:(c===7?rp.icm7:rp.icm28));},0);
       el.textContent = sel.length ? (sel.length+' prelievi · '+cub+' cubetti') : (righe.length+' in attesa');
+      // 39.1: lo stesso conteggio accanto a «Segna consegnati», e la casella di ogni WBS (tutta, in parte, niente)
+      const ps=$('reg-cons-sel'); if(ps) ps.textContent = sel.length ? (sel.length+' selezionat'+(sel.length===1?'o':'i')+' · '+cub+' cubetti') : 'nessun prelievo selezionato';
+      box.querySelectorAll('.cons-wbs').forEach(t=>{
+        const hc=t.querySelector('.cons-wck'); if(!hc) return;
+        const rr=righe.filter(r=>r.wbs===t.dataset.w), k=rr.filter(r=>_cSel[r.e.id]).length;
+        hc.checked = !!rr.length && k===rr.length; hc.indeterminate = k>0 && k<rr.length;
+        const sm=t.querySelector('.cons-wn'); if(sm) sm.textContent = k ? (k+' / '+rr.length) : String(rr.length);
+      });
     }
   }
   async function segnaConsegnati(){
@@ -17324,6 +16334,10 @@ setTool("erase");
     if(!righe.length){ toast('Seleziona almeno un prelievo.'); return; }
     const d=($('reg-cons-data')&&$('reg-cons-data').value)||todayISO();
     const nome = c==='dl' ? 'cubetti DL' : ('cubetti ICM · prova a '+c+' giorni');
+    if(c!=='dl' && $('reg-cons-doc') && $('reg-cons-doc').checked){   // 39.0: lo stesso n° di verbale ICM due volte
+      const dup=numeriConsegna(c, righe).map(n=>{ const u=numUsato(n); return u ? descrUsato(n,u) : ''; }).filter(Boolean);
+      if(dup.length && !confirm('⚠ ATTENZIONE: numero del verbale ICM già usato\n\n'+dup.join('\n')+'\n\nVuoi usarlo lo stesso? (Annulla per cambiare il numero)')) return;
+    }
     if(!confirm('Segnare '+righe.length+' prelievi come consegnati il '+fmtIt(d)+' — '+nome+'?')) return;
     righe.forEach(r=>{ if(c==='dl') r.e.consDl=d; else if(c===7) r.e.cons7=d; else r.e.cons28=d; });
     save();
@@ -17332,15 +16346,24 @@ setTool("erase");
       try{ await sbRegUpsertMany(righe.map(r=>r.e)); righe.forEach(r=>{ delete r.e._pending; }); save(); lastSig=''; }
       catch(err){ console.warn('consegna',err); righe.forEach(r=>{ r.e._pending=true; }); save(); offline=true; } }
     const vuoiDoc=!!($('reg-cons-doc')&&$('reg-cons-doc').checked);
+    let esito=null;
     if(vuoiDoc){
       // Numero unico di partenza: con più laboratori i documenti proseguono in sequenza.
       const numIniziale=($('reg-cons-num')&&$('reg-cons-num').value.trim())||'';
-      try{ await generaEScaricaVerbaleConsegna(c, d, righe, numIniziale); }
+      try{ toast('Verbale di consegna: lo metto nell\'Interscambio…'); esito=await generaEScaricaVerbaleConsegna(c, d, righe, numIniziale); }
       catch(err){ console.warn('verbale consegna',err); toast('Consegna registrata, ma il verbale non è stato generato: '+((err&&err.message)||err)); }
     }
     _cSel={}; refreshAll(); renderCons();
     if(vuoiDoc) forzaNumeroVerbale();   // il campo passa al numero successivo a quelli appena emessi
-    toast(righe.length+' prelievi segnati come consegnati.'+(vuoiDoc?' Verbale scaricato.':'')+(offline?' Senza rete: si sincronizzerà appena possibile.':''));
+    // 39.0: dove è finito il verbale
+    let doc='';
+    if(esito){
+      if(esito.caricati.length) doc+=' Verbale nell\'Interscambio: '+esito.caricati.map(x=>x.percorso+' › '+x.nome).join(' · ')+'.';
+      if(esito.dup.length) doc+=' ⚠ Nella cartella c\'era già un verbale con lo stesso numero ('+esito.dup.map(x=>x.dup).join(', ')+').';
+      if(esito.scaricati.length) doc+=' ⚠ Non è andato nell\'Interscambio ('+esito.scaricati.map(x=>x.lab+(x.errore?': '+x.errore:'')).join(' · ')+'): il verbale è stato scaricato sul dispositivo.';
+    }
+    toast(righe.length+' prelievi segnati come consegnati.'+doc+(offline?' Senza rete: si sincronizzerà appena possibile.':''));
+    if(esito && (esito.scaricati.length || esito.dup.length)) try{ alert('Consegna registrata.\n'+doc.trim()); }catch(_){ }
     if(typeof addLog==='function') addLog('Consegna '+nome+': '+righe.length+' prelievi al '+fmtIt(d));
   }
   // Verbale di consegna cubetti in PDF — stessa identica struttura del Verbale CLS
@@ -17617,6 +16640,7 @@ setTool("erase");
     el.value=sugg; _consNumAuto=sugg;
   }
   function aggiornaNumeroVerbale(){
+    try{ setTimeout(avvisoNumConsegna,0); }catch(_){ }   // 39.0
     const labs=labDellaSelezione();
     aggiornaNomiLaboratorio(labs, labs.length<=1);
     const el=$('reg-cons-num'); if(!el) return;
@@ -17653,6 +16677,7 @@ setTool("erase");
   //          L'ultimo numero emesso viene registrato, così non si ripete mai.
   //  · DL  → nessun numero: la Direzione Lavori non ne ha bisogno.
   async function generaEScaricaVerbaleConsegna(canale, dataC, righe, numIniziale){
+    const esito={caricati:[], scaricati:[], dup:[]};   // 39.0
     if(window.MQLib) await MQLib.serve(['pdflib']);   // 34.0
     if(typeof PDFLib==='undefined') throw new Error('pdf-lib non caricato. Ricarica la pagina.');
     const {PDFDocument,rgb,StandardFonts}=PDFLib;
@@ -17678,6 +16703,16 @@ setTool("erase");
       const pref = canale==='dl' ? 'CONS-DL' : ('CONS-ICM-'+canale+'GG');
       const numTag = num ? ('_'+String(num).replace(/[^\w-]+/g,'')) : '';
       const blob=new Blob([bytes],{type:'application/pdf'});
+      if(canale!=='dl') segnaNumUsato(num, dataC, lab, canale);   // 39.0: per accorgersi se lo stesso numero torna
+      // 39.0 · nell'Interscambio: cartella del laboratorio → «Consegne Cubetti CLS» → «ICM» / «DL»
+      let su=null;
+      if(window.MQInterscambio && window.MQInterscambio.consegna){
+        try{ su=await window.MQInterscambio.consegna({lab, canale:(canale==='dl'?'dl':'icm'), gg:canale, num, dataC, blob}); }
+        catch(err){ su={errore:(err&&err.message)||String(err)}; }
+      } else su={errore:'Interscambio non disponibile'};
+      if(su && su.id){ esito.caricati.push(su); if(su.dup) esito.dup.push(su); continue; }
+      esito.scaricati.push({lab, errore:(su&&su.errore)||''});
+      // non è andato nell'Interscambio: si scarica come prima, così il verbale non si perde
       const a=document.createElement('a');
       a.href=URL.createObjectURL(blob);
       a.download='Verbale_Consegna_'+pref+numTag+'_'+lab.replace(/[^\w-]+/g,'')+'.pdf';
@@ -17686,6 +16721,32 @@ setTool("erase");
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(()=>URL.revokeObjectURL(a.href),5000);
     }
+    return esito;
+  }
+  // 39.0 · i numeri dei verbali ICM già emessi (in configurazione: valgono per tutti i dispositivi)
+  function numUsato(num){ const n=parseInt(String(num==null?'':num).replace(/\D/g,''),10); return isNaN(n) ? null : (((db.consUsati||{}).icm||{})[String(n)]||null); }
+  function segnaNumUsato(num, dataC, lab, gg){
+    const n=parseInt(String(num==null?'':num).replace(/\D/g,''),10); if(isNaN(n)) return;
+    db.consUsati=Object.assign({icm:{}}, db.consUsati||{}); db.consUsati.icm=Object.assign({}, db.consUsati.icm||{});
+    db.consUsati.icm[String(n)]={d:dataC||'', lab:lab||'', gg:+gg||28};
+    save(); pushConfig();
+  }
+  function descrUsato(n, u){ return 'n. '+n+' — già usato'+(u.d?' il '+fmtIt(u.d):'')+(u.lab?' ('+u.lab+(u.gg?', '+u.gg+' gg':'')+')':''); }
+  // i numeri che la consegna userà: uno per laboratorio, nello stesso ordine in cui si fanno i documenti
+  function numeriConsegna(c, righe){
+    const labs=[]; righe.forEach(r=>{ const l=r.e.lab||'—'; if(labs.indexOf(l)<0) labs.push(l); });
+    let base=parseInt(String(($('reg-cons-num')&&$('reg-cons-num').value)||'').replace(/\D/g,''),10);
+    if(isNaN(base)) base=parseInt(prossimoNumConsegna(c),10)||1;
+    return labs.map((l,i)=>String(base+i));
+  }
+  function avvisoNumConsegna(){
+    const box=$('reg-cons-num-avv'); if(!box) return;
+    const vuoiDoc=!$('reg-cons-doc') || $('reg-cons-doc').checked;
+    if(_cMode==='dl' || !vuoiDoc){ box.style.display='none'; return; }
+    let nums=[]; try{ const sel=righeConsegnaCorrenti().filter(r=>_cSel[r.e.id]); nums = sel.length ? numeriConsegna(canaleCons(), sel) : [ ($('reg-cons-num')&&$('reg-cons-num').value)||'' ]; }catch(_){ }
+    const dup=nums.map(n=>{ const u=numUsato(n); return u ? descrUsato(n,u) : ''; }).filter(Boolean);
+    box.innerHTML = dup.length ? ('⚠ Verbale ICM '+dup.map(esc).join(' · ')+'. Controlla il numero prima di generarlo.') : '';
+    box.style.display = dup.length ? '' : 'none';
   }
   function scadenzeList(rows){
     const oggi=isoLocal(new Date());   // data locale: toISOString sposterebbe il giorno
@@ -18433,6 +17494,7 @@ setTool("erase");
     if($('reg-cons-icm')) $('reg-cons-icm').onclick=()=>apriCons('icm');
     if($('reg-cons-dl'))  $('reg-cons-dl').onclick =()=>apriCons('dl');
     if($('reg-cons-close')) $('reg-cons-close').onclick=()=>{ $('reg-cons-box').style.display='none'; };
+    if($('reg-cons-num')) $('reg-cons-num').addEventListener('input', avvisoNumConsegna);   // 39.0: numero ICM già usato
     if($('reg-cons-gg')) $('reg-cons-gg').onchange=()=>{ _cSel={}; aggiornaNumeroVerbale(); renderCons(); };
     if($('reg-cons-fatti')) $('reg-cons-fatti').onchange=()=>{ renderCons(); };
     if($('reg-cons-doc')) $('reg-cons-doc').onchange=aggiornaVisibilitaCampiPdf;
@@ -18450,7 +17512,8 @@ setTool("erase");
       _cSel={}; renderCons();
     };
     ['reg-cons-da','reg-cons-a'].forEach(id=>{ if($(id)) $(id).onchange=()=>{ _cSel={}; renderCons(); }; });
-    if($('reg-cons-all')) $('reg-cons-all').onclick=()=>{ consDaFare(canaleCons()).forEach(r=>{_cSel[r.e.id]=true;}); renderCons(); };   // solo quelli da fare
+    if($('reg-cons-all')) $('reg-cons-all').onclick=()=>{ filtraCerca(consDaFare(canaleCons())).forEach(r=>{_cSel[r.e.id]=true;}); renderCons(); };   // solo quelli da fare (39.1: e che si vedono con la ricerca)
+    if($('reg-cons-cerca')) $('reg-cons-cerca').addEventListener('input',()=>{ _cCerca=$('reg-cons-cerca').value; renderCons(); });   // 39.1
     if($('reg-cons-none')) $('reg-cons-none').onclick=()=>{ _cSel={}; renderCons(); };
     if($('reg-cons-ok')) $('reg-cons-ok').onclick=segnaConsegnati;
     if($('rep-prev')) $('rep-prev').onclick=()=>repSposta(-1);
@@ -18621,7 +17684,7 @@ setTool("erase");
 <script>
   /* ═══ NUMERO DI AGGIORNAMENTO DEL SITO ═══
      Per cambiarlo in futuro, modifica SOLO la riga qui sotto. */
-  window.APP_VERSION = 'Versione 37.8';
+  window.APP_VERSION = 'Versione 39.7';
   (function(){
     function apply(){ document.querySelectorAll('.app-ver').forEach(function(el){ el.textContent = window.APP_VERSION; }); }
     if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',apply);
@@ -21780,7 +20843,7 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
   // «riusa»: la finestra già aperta (si cambia il contenuto, senza chiuderla e riaprirla).
   function scheda(f, riusa){
     var box = riusa || document.createElement('div'); box.className = 'ix-modale ix-sch-mod'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'File ' + f.name);
-    var adm = isAdmin(), url = null, chiuso = false;
+    var adm = isAdmin(), url = null, chiuso = false; box._zoom = 1;   // 39.5: ogni file parte «adattato»
     var elencoF = function(){ return ordinate().filter(function(x){ return x.mimeType !== CARTELLA; }); };
     var pos = function(){ var l = elencoF(); for (var i = 0; i < l.length; i++) if (l[i].id === f.id) return { l: l, i: i }; return { l: l, i: -1 }; };
     var p0 = pos(), nav = p0.i >= 0 && p0.l.length > 1;
@@ -21819,7 +20882,7 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
     // telefono: scorrendo l'anteprima di lato (un dito, gesto deciso e orizzontale, pagina non ingrandita)
     var pw = box.querySelector('.ix-sch-pw'), t0 = null;
     if (nav && pw) {
-      pw.addEventListener('touchstart', function(e){ var z = window.visualViewport ? visualViewport.scale : 1; if (e.touches.length !== 1 || z > 1.02 || (e.target.closest && e.target.closest('button'))) { t0 = null; return; } var t = e.touches[0]; t0 = { x: t.clientX, y: t.clientY, t: Date.now() }; }, { passive: true });
+      pw.addEventListener('touchstart', function(e){ var z = window.visualViewport ? visualViewport.scale : 1; if (e.touches.length !== 1 || z > 1.02 || (box._zoom || 1) > 1.02 || (e.target.closest && e.target.closest('button, .ix-pv-bar, .textLayer span'))) { t0 = null; return; } var t = e.touches[0]; t0 = { x: t.clientX, y: t.clientY, t: Date.now() }; }, { passive: true });
       pw.addEventListener('touchmove', function(e){ if (t0 && e.touches.length !== 1) t0 = null; }, { passive: true });
       pw.addEventListener('touchend', function(e){ if (!t0) return; var t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y, dt = Date.now() - t0.t; t0 = null;
         if (Math.abs(dx) >= 80 && Math.abs(dx) > 2.2 * Math.abs(dy) && dt < 800) vai(dx < 0 ? 1 : -1); }, { passive: true });
@@ -21871,17 +20934,7 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
         if (typeof pdfjsLib === 'undefined') { url = URL.createObjectURL(b); prev.innerHTML = '<iframe class="ix-sch-if" title="Anteprima" src="' + url + '"></iframe>'; return; }
         return b.arrayBuffer().then(function(buf){ return pdfjsLib.getDocument({ data: buf }).promise; }).then(function(pdf){
           if (chiuso) return;
-          prev.innerHTML = '<div class="ix-sch-pag"></div>'; var cont = prev.querySelector('.ix-sch-pag'), max = Math.min(pdf.numPages, 25);
-          var una = function(i){ if (i > max || chiuso) { if (pdf.numPages > max && !chiuso) cont.insertAdjacentHTML('beforeend', '<div class="ix-nota">Mostrate le prime ' + max + ' pagine di ' + pdf.numPages + ': scarica il file per vederlo tutto.</div>'); return; }
-            return pdf.getPage(i).then(function(pg){
-              if (chiuso) return;
-              var cs = getComputedStyle(prev), w = Math.max(240, (prev.clientWidth || 600) - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)), v0 = pg.getViewport({ scale: 1 }), sc = w / v0.width, dpr = Math.min(window.devicePixelRatio || 1, 2), vp = pg.getViewport({ scale: sc * dpr });
-              var cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height; cv.style.width = Math.round(vp.width / dpr) + 'px'; cv.setAttribute('aria-label', 'Pagina ' + i);
-              cont.appendChild(cv);
-              return pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
-            }).then(function(){ return una(i + 1); });
-          };
-          return una(1);
+          return visorePdf(prev, pdf, box, function(){ return chiuso; });   // 39.5: zoom, spostamento, testo da copiare
         });
       }
       if (/^image\//.test(t) || /\.(png|jpe?g|gif|webp)$/i.test(f.name)) { url = URL.createObjectURL(b); prev.innerHTML = '<div class="ix-sch-img"><img alt="' + esc(f.name) + '" src="' + url + '"></div>'; return; }
@@ -21890,10 +20943,248 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
       nonDisp('Anteprima non disponibile per questo tipo di file.');
     }).catch(function(e){ if (!chiuso) nonDisp('Anteprima non riuscita: ' + e.message); });
   }
+  /* 39.5 · VISORE PDF dell'anteprima: zoom (− / + / Adatta, Ctrl+rotella, due dita), spostamento (✋ Mano o Spazio+trascina,
+     rotella, barre) e strato di testo (si seleziona e si copia con Ctrl+C o dal menu del telefono). Le pagine si disegnano
+     solo quando si vedono e si ridisegnano nitide dopo lo zoom; la dimensione dei disegni ha un tetto per non pesare. */
+  function visorePdf(prev, pdf, box, finito){
+    var N = Math.min(pdf.numPages, 300), Z = 1, MIN = 0.5, MAX = 5, mano = false, pagine = [], tRid = null, oss = null;
+    try { mano = localStorage.getItem('mq_pv_mano') === '1'; } catch(e){}
+    var barEl = document.createElement('div'); barEl.className = 'ix-pv-bar'; barEl.setAttribute('role', 'toolbar'); barEl.setAttribute('aria-label', 'Zoom anteprima');
+    var vecchia = prev.parentNode.querySelector(':scope > .ix-pv-bar'); if (vecchia) vecchia.remove();
+    barEl.innerHTML = ''
+      + '<button type="button" class="ix-pv-b" data-z="-" title="Riduci (Ctrl + rotella)" aria-label="Riduci">−</button>'
+      + '<button type="button" class="ix-pv-b ix-pv-pc" data-z="fit" title="Adatta alla larghezza">100%</button>'
+      + '<button type="button" class="ix-pv-b" data-z="+" title="Ingrandisci (Ctrl + rotella)" aria-label="Ingrandisci">+</button>'
+      + '<span class="ix-pv-sep"></span>'
+      + '<button type="button" class="ix-pv-b ix-pv-m" data-m="testo" title="Seleziona e copia il testo">𝐓<span class="ix-pv-l"> Testo</span></button>'
+      + '<button type="button" class="ix-pv-b ix-pv-m" data-m="mano" title="Trascina per spostarti (anche Spazio + trascina)">✋<span class="ix-pv-l"> Sposta</span></button>'
+      + '<span class="ix-pv-n">' + pdf.numPages + (pdf.numPages === 1 ? ' pagina' : ' pagine') + '</span>';
+    prev.parentNode.insertBefore(barEl, prev); prev.classList.add('con-barra');
+    prev.innerHTML = '<div class="ix-sch-pag ix-pv-pag"></div>' + (pdf.numPages > N ? '<div class="ix-nota">Mostrate le prime ' + N + ' pagine di ' + pdf.numPages + ': scarica il file per vederlo tutto.</div>' : '');
+    var cont = prev.querySelector('.ix-pv-pag'), bar = barEl, pc = bar.querySelector('.ix-pv-pc');
+    var larg = function(){ var cs = getComputedStyle(prev); return Math.max(240, (prev.clientWidth || 600) - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 2); };
+    var W0 = larg();
+    var modo = function(m){ mano = m === 'mano'; prev.classList.toggle('mano', mano); bar.querySelectorAll('[data-m]').forEach(function(x){ var on = (x.dataset.m === 'mano') === mano; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      try { localStorage.setItem('mq_pv_mano', mano ? '1' : '0'); } catch(e){} };
+    modo(mano ? 'mano' : 'testo');
+    // le pagine: un riquadro della misura giusta subito, il disegno quando si vede
+    var dimensiona = function(p){ var sc = W0 / p.w0 * Z; p.el.style.width = Math.round(p.w0 * sc) + 'px'; p.el.style.height = Math.round(p.h0 * sc) + 'px'; };
+    var disegna = function(p){
+      if (finito() || !p.pg || p.rz === Z || p.inCorso) return;
+      p.inCorso = true; var zz = Z;
+      var sc = W0 / p.w0 * zz, vp = p.pg.getViewport({ scale: sc });
+      var dpr = Math.min(window.devicePixelRatio || 1, 2), px = vp.width * vp.height * dpr * dpr, lim = 14e6;
+      if (px > lim) dpr = Math.max(0.6, dpr * Math.sqrt(lim / px));
+      var vpx = p.pg.getViewport({ scale: sc * dpr }), cv = document.createElement('canvas');
+      cv.width = Math.floor(vpx.width); cv.height = Math.floor(vpx.height); cv.setAttribute('aria-label', 'Pagina ' + p.n);
+      p.pg.render({ canvasContext: cv.getContext('2d'), viewport: vpx }).promise.then(function(){
+        if (finito()) return;
+        if (p.cv) p.cv.replaceWith(cv); else p.el.insertBefore(cv, p.el.firstChild); p.cv = cv;
+        return p.pg.getTextContent().then(function(tc){
+          if (finito()) return;
+          var tl = document.createElement('div'); tl.className = 'textLayer'; tl.style.setProperty('--scale-factor', vp.scale);
+          var t = pdfjsLib.renderTextLayer ? pdfjsLib.renderTextLayer({ textContentSource: tc, container: tl, viewport: vp, textDivs: [] }) : null;
+          return (t && t.promise ? t.promise : Promise.resolve()).then(function(){ if (finito()) return; if (p.tl) p.tl.replaceWith(tl); else p.el.appendChild(tl); p.tl = tl; });
+        }).catch(function(){});
+      }).catch(function(e){ console.warn('anteprima pagina', p.n, e); }).then(function(){ p.inCorso = false; p.rz = zz; if (zz !== Z && p.vis) disegna(p); });
+    };
+    var crea = function(i){
+      return pdf.getPage(i).then(function(pg){
+        if (finito()) return;
+        var v = pg.getViewport({ scale: 1 }), el = document.createElement('div'); el.className = 'ix-pv-p'; el.dataset.n = i;
+        var p = { n: i, pg: pg, w0: v.width, h0: v.height, el: el, rz: 0 }; pagine.push(p); el._p = p;
+        dimensiona(p); cont.appendChild(el);
+        if (oss) oss.observe(el); else { p.vis = true; disegna(p); }
+      });
+    };
+    if ('IntersectionObserver' in window) oss = new IntersectionObserver(function(en){ en.forEach(function(e){ var p = e.target._p; if (!p) return; p.vis = e.isIntersecting; if (p.vis) disegna(p); }); }, { root: prev, rootMargin: '800px 0px' });
+    var sequenza = Promise.resolve();
+    for (var i = 1; i <= N; i++) (function(i){ sequenza = sequenza.then(function(){ if (!finito()) return crea(i); }); })(i);
+    // zoom tenendo fermo il punto indicato (cx, cy nel riquadro)
+    var zoom = function(z1, cx, cy){
+      z1 = Math.max(MIN, Math.min(MAX, z1)); if (Math.abs(z1 - Z) < 1e-3) return;
+      var r = prev.getBoundingClientRect(); if (cx == null) { cx = r.width / 2; cy = r.height / 2; }
+      var ox = prev.scrollLeft + cx, oy = prev.scrollTop + cy, k = z1 / Z;
+      Z = z1; box._zoom = Z; pagine.forEach(dimensiona); cont.classList.toggle('largo', Z > 1.001);
+      prev.scrollLeft = ox * k - cx; prev.scrollTop = oy * k - cy;
+      pc.textContent = Math.round(Z * 100) + '%';
+      clearTimeout(tRid); tRid = setTimeout(function(){ pagine.forEach(function(p){ if (p.vis) disegna(p); }); }, 160);
+    };
+    bar.addEventListener('click', function(e){
+      var x = e.target.closest('button'); if (!x) return;
+      if (x.dataset.z === '+') zoom(Z * 1.25); else if (x.dataset.z === '-') zoom(Z / 1.25); else if (x.dataset.z === 'fit') zoom(1);
+      else if (x.dataset.m) modo(x.dataset.m);
+    });
+    prev.addEventListener('wheel', function(e){
+      if (!(e.ctrlKey || e.metaKey)) return;   // la rotella da sola scorre; con Ctrl (o il pizzico del touchpad) ingrandisce
+      e.preventDefault(); var r = prev.getBoundingClientRect();
+      zoom(Z * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.006), e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+    // spostamento: ✋ Sposta, oppure Spazio tenuto premuto (con il mouse)
+    var spazio = false, tr = null;
+    var kd = function(e){ if (e.code === 'Space' && !/TEXTAREA|INPUT|SELECT/.test((document.activeElement || {}).tagName || '') && prev.matches(':hover')) { if (!spazio) { spazio = true; prev.classList.add('mano'); } e.preventDefault(); } };
+    var ku = function(e){ if (e.code === 'Space' && spazio) { spazio = false; prev.classList.toggle('mano', mano); } };
+    document.addEventListener('keydown', kd); document.addEventListener('keyup', ku);
+    prev.addEventListener('pointerdown', function(e){
+      if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('.ix-pv-bar')) return;
+      if (!(mano || spazio)) return;
+      tr = { x: e.clientX, y: e.clientY, l: prev.scrollLeft, t: prev.scrollTop }; prev.classList.add('tira'); e.preventDefault();
+      try { prev.setPointerCapture(e.pointerId); } catch(x){}
+    });
+    prev.addEventListener('pointermove', function(e){ if (!tr) return; prev.scrollLeft = tr.l - (e.clientX - tr.x); prev.scrollTop = tr.t - (e.clientY - tr.y); });
+    var fineTr = function(){ tr = null; prev.classList.remove('tira'); };
+    prev.addEventListener('pointerup', fineTr); prev.addEventListener('pointercancel', fineTr);
+    // telefono: due dita per ingrandire (un dito scorre come sempre, tenendo premuto si seleziona il testo)
+    var pz = null;
+    var dist = function(t){ var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY; return Math.sqrt(dx * dx + dy * dy); };
+    prev.addEventListener('touchstart', function(e){ if (e.touches.length === 2) { var r = prev.getBoundingClientRect(); pz = { d: dist(e.touches), z: Z, cx: (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, cy: (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top }; } }, { passive: true });
+    prev.addEventListener('touchmove', function(e){ if (!pz || e.touches.length !== 2) return; e.preventDefault(); zoom(pz.z * dist(e.touches) / pz.d, pz.cx, pz.cy); }, { passive: false });
+    prev.addEventListener('touchend', function(e){ if (e.touches.length < 2) pz = null; }, { passive: true });
+    // se si allarga la finestra a pagina «adattata», le pagine seguono
+    var ro = 'ResizeObserver' in window ? new ResizeObserver(function(){ if (finito()) { ro.disconnect(); return; } var w = larg(); if (Math.abs(w - W0) > 8 && Z <= 1.001) { W0 = w; pagine.forEach(function(p){ dimensiona(p); p.rz = 0; if (p.vis) disegna(p); }); } }) : null;
+    if (ro) ro.observe(prev);
+    var pulisci = setInterval(function(){ if (finito() || !prev.isConnected) { clearInterval(pulisci); document.removeEventListener('keydown', kd); document.removeEventListener('keyup', ku); if (oss) oss.disconnect(); if (ro) ro.disconnect(); } }, 1500);
+    window.MQAnteprima = { zoom: function(z){ zoom(z); }, z: function(){ return Z; }, pagine: function(){ return pagine.length; }, modo: modo };   // per le prove
+    return sequenza;
+  }
   function nuovaCartella(){
     var n = prompt('Nome della nuova cartella:'); if (!n || !n.trim()) return;
     (st.srv ? srv('crea', { parent: st.cur, nome: n.trim() }) : chiama('POST', API + '/files?' + DR + '&fields=id', { name: n.trim(), mimeType: CARTELLA, parents: [st.cur] }))
       .then(function(){ avviso('Cartella "' + n.trim() + '" creata', 'success'); aggiorna(); }).catch(function(e){ avviso(e.message, 'error'); });
+  }
+  /* 39.6 · RINOMINA GUIDATA: verbali di prelievo e lettere di richiesta prove con il nome «come si deve» */
+  var RG_COD = /\b([A-Z]{2,3}\d{2,3})\s*[.\-_ ]\s*(CZ|MI)\s*[.\-_ ]\s*(\d{5})\b/g;
+  function rgCodici(t){
+    var out = [], m, T = String(t || '').toUpperCase(); RG_COD.lastIndex = 0;
+    while ((m = RG_COD.exec(T))) out.push({ w: m[1], s: m[2], n: m[3], c: m[1] + '-' + m[2] + '-' + m[3] });
+    return out;
+  }
+  function rgTesto(f){   // il testo delle prime 3 pagine ('' se è una scansione o non si legge)
+    return Promise.all([scaricaBlob(f), window.MQLib ? MQLib.serve(['pdfjs']).catch(function(){}) : 0]).then(function(x){ return x[0].arrayBuffer(); }).then(function(buf){
+      if (typeof pdfjsLib === 'undefined') return '';
+      return pdfjsLib.getDocument({ data: buf }).promise.then(function(pdf){
+        var n = Math.min(pdf.numPages, 3), parti = [], seq = Promise.resolve();
+        for (var i = 1; i <= n; i++) (function(i){ seq = seq.then(function(){ return pdf.getPage(i).then(function(p){ return p.getTextContent(); }).then(function(tc){ parti.push(tc.items.map(function(it){ return it.str + (it.hasEOL ? '\n' : ' '); }).join('')); }); }); })(i);
+        return seq.then(function(){ try { pdf.destroy(); } catch(e){} return parti.join('\n'); });
+      });
+    }).catch(function(){ return ''; });
+  }
+  function rgData(t, nome, f){
+    var m = /\bdata\s*[:.]?\s*(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{4}|\d{2})\b/i.exec(t) || /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/.exec(t);
+    if (m) return { y: m[3].length === 2 ? 2000 + +m[3] : +m[3], m: +m[2], d: +m[1], da: 'data della lettera' };
+    m = /(20\d{2})[.\-_](\d{2})[.\-_](\d{2})/.exec(nome); if (m) return { y: +m[1], m: +m[2], d: +m[3], da: 'data nel nome' };
+    m = /^(\d{2})[.\-_](\d{2})[.\-_](\d{2})(?!\d)/.exec(nome); if (m) return { y: 2000 + +m[1], m: +m[2], d: +m[3], da: 'data nel nome' };
+    var d = new Date(f.modifiedTime || Date.now()); return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), da: 'data del caricamento', dubbio: true };
+  }
+  function rgDue(n){ return (n < 10 ? '0' : '') + n; }
+  // la proposta per un file: { tipo, nome, fonte, avvisi[] }
+  function rgProposta(f, testo){
+    var nome = f.name || '', base = nome.replace(/\.pdf$/i, ''), ct = rgCodici(testo), cn = rgCodici(base), avv = [];
+    var lettera = /lettera\s*d.?\s*invio|lettera\s+(di\s+)?richiesta|richiesta\s+(di\s+)?prov/i.test(testo) || (/lettera/i.test(nome) && !/verbale\s+di\s+prelievo/i.test(testo));
+    var verbale = !lettera && (/verbale\s+di\s+prelievo/i.test(testo) || ct.length || cn.length);
+    if (lettera) {
+      var lista = ct.length ? ct : [], fonte = 'testo della lettera';
+      if (!lista.length) {   // scansione: dal nome (…_SL04_00113-00119)
+        var mm = /([A-Z]{2,3}\d{2,3})[\s_\-]+(\d{5})(?:\s*-\s*(\d{5}))?/i.exec(base);
+        if (mm) { lista = [{ w: mm[1].toUpperCase(), n: mm[2] }]; if (mm[3]) lista.push({ w: mm[1].toUpperCase(), n: mm[3] }); fonte = 'nome del file (la lettera non ha testo)'; }
+      }
+      if (!lista.length) return { tipo: 'lettera', nome: '', fonte: '', avvisi: ['non trovo i numeri dei prelievi: scrivi tu il nome'] };
+      var per = {}; lista.forEach(function(c){ (per[c.w] = per[c.w] || []).push(+c.n); });
+      var ws = Object.keys(per).sort(function(a, b){ return per[b].length - per[a].length; }), w = ws[0], nn = per[w];
+      if (ws.length > 1) avv.push('nella lettera ci sono anche ' + ws.slice(1).map(function(x){ return x + ' (' + per[x].length + ')'; }).join(', '));
+      var a = Math.min.apply(null, nn), b = Math.max.apply(null, nn), z = function(x){ return String(x).padStart(5, '0'); };
+      var dt = rgData(testo, base, f); if (dt.dubbio) avv.push('data non trovata nella lettera: uso quella del caricamento');
+      return { tipo: 'lettera', nome: String(dt.y).slice(-2) + '.' + rgDue(dt.m) + '.' + rgDue(dt.d) + '_Lettera Laboratorio Calcestruzzo_' + w + '_' + z(a) + (b !== a ? '-' + z(b) : '') + '.pdf',
+        fonte: fonte + ' · ' + dt.da + ' · ' + nn.length + (nn.length === 1 ? ' prelievo' : ' prelievi'), avvisi: avv };
+    }
+    if (verbale) {
+      var conta = {}; ct.forEach(function(c){ conta[c.c] = (conta[c.c] || 0) + 1; });
+      var dalTesto = Object.keys(conta).sort(function(a, b){ return conta[b] - conta[a]; })[0] || '', dalNome = cn.length ? cn[0].c : '';
+      var cod = dalTesto || dalNome;
+      if (!cod) return { tipo: 'verbale', nome: '', fonte: '', avvisi: ['non trovo il codice del verbale: scrivi tu il nome'] };
+      if (dalTesto && dalNome && dalTesto !== dalNome) avv.push('nel nome c\'è ' + dalNome + ', nel verbale è scritto ' + dalTesto + ': uso quello del verbale');
+      if (Object.keys(conta).length > 1) avv.push('nel testo ci sono più codici (' + Object.keys(conta).slice(0, 4).join(', ') + '): controlla');
+      return { tipo: 'verbale', nome: cod + '.pdf', fonte: dalTesto ? 'codice scritto nel verbale' : 'nome del file (il PDF non ha testo)', avvisi: avv };
+    }
+    return { tipo: '?', nome: '', fonte: '', avvisi: ['non è né un verbale di prelievo né una lettera di richiesta prove'] };
+  }
+  function rinominaGuidata(){
+    var scelti = selezionati().filter(function(x){ return x.mimeType !== CARTELLA; });
+    var file = (scelti.length ? scelti : st.voci.filter(function(x){ return x.mimeType !== CARTELLA; })).filter(function(x){ return /\.pdf$/i.test(x.name || '') || /pdf/.test(x.mimeType || ''); });
+    if (!file.length) { avviso(scelti.length ? 'Tra i file scelti non ci sono PDF.' : 'In questa cartella non ci sono PDF da rinominare.', 'info'); return; }
+    var box = document.createElement('div'); box.className = 'ix-modale'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Rinomina guidata');
+    box.innerHTML = '<div class="ix-mod-card ix-mod-large ix-rg"><div class="ix-mod-t">✎ Rinomina guidata · ' + file.length + ' file' + (scelti.length ? ' scelti' : ' della cartella') + '</div>'
+      + '<p class="ix-nota">Leggo ogni PDF e propongo il nome secondo le regole. Controlla, correggi se serve e conferma. <b>Verbale di prelievo</b> → <code>SL04-CZ-00001.pdf</code> · <b>Lettera di richiesta prove</b> → <code>aa.mm.gg_Lettera Laboratorio Calcestruzzo_SL04_00113-00119.pdf</code></p>'
+      + '<div class="ix-rg-stato" aria-live="polite">Leggo 0 di ' + file.length + '…</div>'
+      + '<div class="ix-rg-lista"></div>'
+      + '<div class="ix-mod-act"><button class="ix-btn" data-a="no">Annulla</button><button class="ix-btn pri" data-a="si" disabled>Rinomina</button></div></div>';
+    document.body.appendChild(box);
+    var lista = box.querySelector('.ix-rg-lista'), stato = box.querySelector('.ix-rg-stato'), bSi = box.querySelector('[data-a="si"]'), chiuso = false, righe = [];
+    var chiudi = function(){ chiuso = true; box.remove(); document.removeEventListener('keydown', tasti); };
+    var tasti = function(e){ if (e.key === 'Escape') chiudi(); };
+    document.addEventListener('keydown', tasti);
+    box.querySelector('[data-a="no"]').onclick = chiudi;
+    var TIPI_RG = { verbale: 'Verbale di prelievo', lettera: 'Lettera richiesta prove', '?': 'Non riconosciuto' };
+    var nomiCartella = function(){ var o = {}; st.voci.forEach(function(v){ o[String(v.name).toLowerCase()] = v.id; }); return o; };
+    var controlla = function(){   // nomi doppi, già a posto, vuoti
+      var nc = nomiCartella(), usati = {}, n = 0;
+      righe.forEach(function(r){
+        var v = r.inp.value.trim(), k = v.toLowerCase(), msg = '';
+        r.ok = false;
+        if (!v) msg = '';
+        else if (v === r.f.name) msg = '✓ già a posto';
+        else if (nc[k] && nc[k] !== r.f.id) msg = '⚠ c\'è già un file con questo nome nella cartella';
+        else if (usati[k]) msg = '⚠ stesso nome proposto per due file';
+        else { r.ok = true; }
+        if (v) usati[k] = 1;
+        r.stEl.textContent = msg; r.stEl.className = 'ix-rg-st' + (msg.indexOf('⚠') === 0 ? ' ko' : msg ? ' ok' : '');
+        if (!r.ok) r.ck.checked = false; else if (!r.toccato) r.ck.checked = true;
+        r.ck.disabled = !r.ok;
+        if (r.ck.checked) n++;
+      });
+      bSi.disabled = !n; bSi.textContent = n ? 'Rinomina ' + n + ' file' : 'Rinomina';
+    };
+    file.forEach(function(f, i){
+      var el = document.createElement('div'); el.className = 'ix-rg-r';
+      el.innerHTML = '<label class="ix-rg-ck"><input type="checkbox" disabled></label><div class="ix-rg-c"><div class="ix-rg-da"><span class="ix-rg-tipo">…</span> <span class="ix-rg-old" title="Nome attuale">' + esc(f.name) + '</span></div>'
+        + '<input type="text" class="ix-rg-in" spellcheck="false" placeholder="leggo il PDF…" aria-label="Nuovo nome di ' + esc(f.name) + '"><div class="ix-rg-info"></div><div class="ix-rg-st"></div></div>';
+      lista.appendChild(el);
+      var r = { f: f, el: el, ck: el.querySelector('input[type=checkbox]'), inp: el.querySelector('.ix-rg-in'), info: el.querySelector('.ix-rg-info'), stEl: el.querySelector('.ix-rg-st'), tipo: el.querySelector('.ix-rg-tipo') };
+      r.inp.addEventListener('input', function(){ r.toccato = false; controlla(); });
+      r.ck.addEventListener('change', function(){ r.toccato = true; controlla(); });
+      righe.push(r);
+    });
+    // lettura dei PDF, due alla volta
+    var i = 0, fatti = 0;
+    var prossimo = function(){
+      if (chiuso || i >= righe.length) return Promise.resolve();
+      var r = righe[i++];
+      return rgTesto(r.f).then(function(t){
+        if (chiuso) return;
+        var p = rgProposta(r.f, t); fatti++;
+        r.tipo.textContent = TIPI_RG[p.tipo] || p.tipo; r.tipo.className = 'ix-rg-tipo t-' + (p.tipo === '?' ? 'no' : p.tipo);
+        r.inp.value = p.nome; r.inp.placeholder = p.nome ? '' : 'scrivi il nome';
+        r.info.innerHTML = (p.fonte ? '<span>da: ' + esc(p.fonte) + '</span>' : '') + p.avvisi.map(function(a){ return '<span class="w">⚠ ' + esc(a) + '</span>'; }).join('');
+        stato.textContent = fatti < righe.length ? 'Leggo ' + fatti + ' di ' + righe.length + '…' : 'Letti ' + righe.length + ' file. Controlla le proposte: si rinominano solo quelli spuntati.';
+        controlla();
+        return prossimo();
+      });
+    };
+    Promise.all([prossimo(), prossimo()]).then(function(){ if (!chiuso) controlla(); });
+    bSi.onclick = function(){
+      var da = righe.filter(function(r){ return r.ck.checked && r.ok; }); if (!da.length) return;
+      bSi.disabled = true; var ok = 0, ko = [];
+      stato.textContent = 'Rinomino ' + da.length + ' file…';
+      da.reduce(function(p, r){ return p.then(function(){
+        var nuovo = r.inp.value.trim();
+        return srv('rinomina', { id: r.f.id, nome: nuovo }).then(function(){ ok++; r.stEl.textContent = '✓ rinominato'; r.stEl.className = 'ix-rg-st ok'; r.f.name = nuovo; },
+          function(e){ ko.push(r.f.name + ': ' + e.message); r.stEl.textContent = '⚠ ' + e.message; r.stEl.className = 'ix-rg-st ko'; });
+      }); }, Promise.resolve()).then(function(){
+        try { window.MQInterscambio && (window.MQInterscambio._rg = { ok: ok, ko: ko.length }); } catch(e){}
+        avviso(ok + ' file rinominat' + (ok === 1 ? 'o' : 'i') + (ko.length ? ', ' + ko.length + ' non riuscit' + (ko.length === 1 ? 'o' : 'i') : ''), ko.length ? 'error' : 'success');
+        aggiorna(); if (!ko.length) chiudi(); else { stato.textContent = 'Alcuni file non sono stati rinominati (vedi sotto).'; }
+      });
+    };
   }
   function rinomina(f){
     var n = prompt('Nuovo nome:', f.name); if (!n || !n.trim() || n.trim() === f.name) return;
@@ -22765,7 +22056,8 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
      dagli altri nelle cartelle che si vedono (ICM vede i due spazi). Aprendola le novità diventano «viste» — su tutti i
      dispositivi: il segno sta su Google Drive (cartella tecnica), non su Supabase. Toccando una novità si apre la
      cartella e, se è un file, la sua scheda. Si aggiorna da sola ogni 3 minuti (solo con il sito in primo piano). */
-  var CP = { el: null, pan: null, n: 0, ev: [], vis: [], visto: '', spazi: [], giorni: 30, troppi: false, vecchia: false, aperta: false, inCorso: false, ultimo: 0, chi: '', filtro: 'tutte', errore: '', avviata: false, gen: 0 };
+  var CP_GG = 14;   // 39.7: le notifiche delle ultime 2 settimane
+  var CP = { sel: {}, el: null, pan: null, n: 0, ev: [], vis: [], visto: '', spazi: [], giorni: CP_GG, troppi: false, vecchia: false, aperta: false, inCorso: false, ultimo: 0, chi: '', filtro: 'tutte', errore: '', avviata: false, gen: 0 };
   var CP_OGNI = 180000;              // ogni 3 minuti
   var CP_GRUPPO = 15 * 60000;        // stessa persona, stessa cosa, stessa cartella, a meno di 15 minuti: una sola novità
   var CP_CAT = { carica: 'car', versione: 'car', nota: 'nota', nota_risolta: 'nota', nota_riaperta: 'nota', stato: 'firma', cartella: 'altro', rinomina: 'altro', sposta: 'altro', cestino: 'altro', flusso_on: 'altro', flusso_off: 'altro' };
@@ -22820,11 +22112,11 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
   function cpConta(){
     if (CP.inCorso || !CP.el || CP.el.hidden || !cpPuo()) return;
     var gen = CP.gen; CP.inCorso = true; CP.ultimo = Date.now();
-    srv('campanella', { conta: 1, sp: 'dl' }).then(function(r){
+    srv('campanella', { conta: 1, sp: 'dl', giorni: CP_GG }).then(function(r){
       if (gen !== CP.gen) return;
       CP.vecchia = false; CP.errore = ''; CP.visto = r.visto || ''; CP.spazi = r.spazi || [];
       var prima = CP.n;
-      CP.n = cpGruppi(r.eventi || [], CP.visto).filter(function(g){ return g.nuova; }).length;
+      CP.n = cpGruppi(cpRecenti(r.eventi), CP.visto).filter(function(g){ return g.nuova; }).length;
       if (CP.el.hidden && cpPuo()) cpMostra(true);
       cpBadge(prima);
     }).catch(function(e){
@@ -22907,20 +22199,52 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
     var corr = g.cat === 'nota' && g.ev[0].azione === 'nota' && g.ev.some(function(e){ return e.a === 'correggere'; });
     var k = corr ? 'corr' : g.cat === 'altro' ? g.ev[0].azione : g.cat, cls = corr ? 'corr' : g.cat;
     var det = g.files.length > 1 ? g.files.slice(0, 3).map(function(f){ return esc(f.nome); }).join(', ') + (g.files.length > 3 ? ' e altri ' + (g.files.length - 3) : '') : '';
-    return '<button type="button" class="mq-nf-i' + (g.nuova ? ' nuova' : '') + '" data-cpi="' + i + '">'
+    var nf = cpFile(g).length;   // 39.7: le notifiche con file si possono spuntare per scaricarli
+    return '<div class="mq-nf-row">' + (nf ? '<label class="mq-nf-ck" title="Spunta per scaricare ' + (nf === 1 ? 'il file' : 'i ' + nf + ' file') + '"><input type="checkbox" data-cps="' + i + '"' + (CP.sel[cpChiave(g)] ? ' checked' : '') + ' aria-label="Scegli per scaricare"></label>' : '<span class="mq-nf-ck vuoto"></span>')
+      + '<button type="button" class="mq-nf-i' + (g.nuova ? ' nuova' : '') + '" data-cpi="' + i + '">'
       + '<span class="mq-nf-ic ' + cls + '" aria-hidden="true">' + (CP_IC[k] || '•') + '</span>'
       + '<span class="mq-nf-c">' + (g.nuova ? '<span class="mq-sr">Nuova: </span>' : '')
       + '<span class="mq-nf-t"><b>' + esc(g.utente || '—') + '</b> <span class="mq-nf-r">' + esc(sig(g.ruolo)) + '</span> ' + cpTesto(g) + '</span>'
       + (det ? '<span class="mq-nf-d">' + det + '</span>' : '')
       + '<span class="mq-nf-m">' + (CP.spazi.length > 1 ? '<span class="mq-nf-sp ' + (g.sp === 'lab' ? 'lab' : 'dl') + '">' + (g.sp === 'lab' ? 'Lab' : 'DL') + '</span>' : '')
       + '<span class="mq-nf-dove">📁 ' + esc(g.cartellaNome || '') + '</span><span class="mq-nf-q">' + cpQuando(g.t) + '</span></span></span>'
-      + (g.nuova ? '<span class="mq-nf-pt" aria-hidden="true"></span>' : '') + '</button>';
+      + (g.nuova ? '<span class="mq-nf-pt" aria-hidden="true"></span>' : '') + '</button></div>';
+  }
+  /* 39.7 · scaricare i file di più notifiche insieme */
+  function cpRecenti(ev){ var lim = new Date(Date.now() - CP_GG * 86400000).toISOString(); return (ev || []).filter(function(e){ return String(e.quando || '') >= lim; }); }
+  function cpChiave(g){ var e = g.ev[g.ev.length - 1] || {}; return [e.id || '', g.utente, g.cat, g.cartella, g.tMin].join('|'); }
+  function cpFile(g){ return g.cat === 'car' || g.cat === 'firma' || g.cat === 'nota' ? g.files.filter(function(f){ return f.id; }) : []; }
+  function cpSelBar(){
+    var p = CP.pan; if (!p) return; var b = p.querySelector('.mq-nf-sel'); if (!b) return;
+    var conFile = CP.vis.filter(function(g){ return cpFile(g).length; }), scelti = conFile.filter(function(g){ return CP.sel[cpChiave(g)]; }), ids = {};
+    scelti.forEach(function(g){ cpFile(g).forEach(function(f){ ids[f.id] = 1; }); });
+    var nf = Object.keys(ids).length;
+    b.hidden = !conFile.length;
+    b.innerHTML = '<label class="mq-nf-tutte"><input type="checkbox" data-cpt' + (scelti.length && scelti.length === conFile.length ? ' checked' : '') + '> Tutte</label>'
+      + '<span class="mq-nf-cnt">' + (scelti.length ? scelti.length + (scelti.length === 1 ? ' notifica' : ' notifiche') + ' · ' + nf + ' file' : 'Spunta le notifiche per scaricarne i file') + '</span>'
+      + '<button type="button" class="ix-btn pri mq-nf-dl" data-cpd' + (nf ? '' : ' disabled') + '>⬇ Scarica' + (nf > 1 ? ' (ZIP)' : '') + '</button>';
+    var t = b.querySelector('[data-cpt]'); if (t) { t.indeterminate = !!scelti.length && scelti.length < conFile.length;
+      t.onchange = function(){ conFile.forEach(function(g){ if (t.checked) CP.sel[cpChiave(g)] = 1; else delete CP.sel[cpChiave(g)]; }); cpDisegna(); }; }
+    var d = b.querySelector('[data-cpd]'); if (d) d.onclick = function(){ cpScarica(scelti); };
+  }
+  function cpScarica(gruppi){
+    var visti = {}, items = [];
+    gruppi.forEach(function(g){ cpFile(g).forEach(function(f){ if (visti[f.id]) return; visti[f.id] = 1;
+      items.push({ id: f.id, name: f.nome || 'file', mimeType: 'application/octet-stream', _sp: g.sp === 'lab' ? 'lab' : 'dl', _dir: (g.sp === 'lab' ? 'Laboratori - ' : '') + (g.cartellaNome || 'Interscambio') }); }); });
+    if (!items.length) { avviso('Le notifiche scelte non hanno file da scaricare.', 'info'); return; }
+    var d = new Date(), p2 = function(x){ return String(x).padStart(2, '0'); };
+    if (items.length === 1) {
+      avviso('Scarico «' + items[0].name + '»…', 'info');
+      scaricaBlob(items[0]).then(function(b){ salvaBlob(b, nomePulito(items[0].name)); }).catch(function(e){ avviso('Non riesco a scaricare «' + items[0].name + '»: ' + ((e && e.message) || 'errore') + ' (forse è stato spostato o eliminato).', 'error'); });
+      return;
+    }
+    scaricaZip(items, 'Notifiche Interscambio ' + p2(d.getDate()) + '-' + p2(d.getMonth() + 1) + '-' + d.getFullYear() + '.zip');
   }
   function cpPannello(){
     if (CP.pan && document.body.contains(CP.pan)) return CP.pan;
     var p = document.createElement('div'); p.id = 'mq-notifiche'; p.className = 'mq-nf'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Notifiche dell\'Interscambio'); p.hidden = true; p.tabIndex = -1;
     p.innerHTML = '<div class="mq-nf-h"><div class="mq-nf-tt"><b>Notifiche</b><span class="mq-nf-sub"></span></div><button type="button" class="mq-nf-x" aria-label="Chiudi le notifiche">✕</button></div>'
-      + '<div class="mq-nf-f" role="group" aria-label="Quali novità"></div><div class="mq-nf-l" aria-live="polite"></div>';
+      + '<div class="mq-nf-f" role="group" aria-label="Quali novità"></div><div class="mq-nf-l" aria-live="polite"></div><div class="mq-nf-sel" hidden></div>';
     document.body.appendChild(p);
     p.querySelector('.mq-nf-x').onclick = function(){ cpChiudi(true); };
     CP.pan = p; return p;
@@ -22937,9 +22261,9 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
   function cpDisegna(modo){
     var p = CP.pan; if (!p) return;
     var f = p.querySelector('.mq-nf-f'), l = p.querySelector('.mq-nf-l');
-    p.querySelector('.mq-nf-sub').textContent = 'Interscambio · ultimi ' + (CP.giorni || 30) + ' giorni';
+    p.querySelector('.mq-nf-sub').textContent = 'Interscambio · ultime 2 settimane';
     if (modo) {
-      f.innerHTML = '';
+      f.innerHTML = ''; var sb0 = p.querySelector('.mq-nf-sel'); if (sb0) sb0.hidden = true;
       l.innerHTML = modo === 'carico' ? '<div class="mq-nf-vuoto">Carico le novità…</div>'
         : modo === 'vecchia' ? '<div class="mq-nf-vuoto">' + (isAdmin() ? 'Per la campanella aggiorna la funzione «interscambio» su Supabase (passo 1 delle istruzioni di pubblicazione).' : 'Le notifiche non sono ancora attive.') + '</div>'
         : '<div class="mq-nf-vuoto err">' + esc(CP.errore || 'Non riesco a leggere le novità.') + '<button type="button" class="ix-btn" data-cp-riprova>Riprova</button></div>';
@@ -22956,8 +22280,9 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
     var vis = gruppi.filter(function(g){ return CP.filtro === 'tutte' || g.cat === CP.filtro; }), MAX = 150;
     CP.vis = vis;
     if (!vis.length) {
-      l.innerHTML = '<div class="mq-nf-vuoto">' + (gruppi.length ? 'Nessuna novità di questo tipo negli ultimi ' + CP.giorni + ' giorni.'
-        : 'Nessuna novità negli ultimi ' + CP.giorni + ' giorni.<small>Qui compaiono i file caricati, le note, le firme e le altre modifiche fatte dagli altri nelle cartelle che vedi.</small>') + '</div>';
+      var sb1 = p.querySelector('.mq-nf-sel'); if (sb1) sb1.hidden = true;
+      l.innerHTML = '<div class="mq-nf-vuoto">' + (gruppi.length ? 'Nessuna novità di questo tipo nelle ultime 2 settimane.'
+        : 'Nessuna novità nelle ultime 2 settimane.<small>Qui compaiono i file caricati, le note, le firme e le altre modifiche fatte dagli altri nelle cartelle che vedi.</small>') + '</div>';
       return;
     }
     var h = '', giorno = '';
@@ -22965,14 +22290,16 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
     if (vis.length > MAX || CP.troppi) h += '<div class="mq-nf-piu">Ci sono solo le più recenti: tutto il resto è nel 📅 Calendario dell\'Interscambio.</div>';
     l.innerHTML = h;
     l.querySelectorAll('[data-cpi]').forEach(function(b){ b.onclick = function(){ var g = CP.vis[+b.dataset.cpi]; if (g) cpVai(g); }; });
+    l.querySelectorAll('[data-cps]').forEach(function(c){ c.onchange = function(){ var g = CP.vis[+c.dataset.cps]; if (!g) return; var k = cpChiave(g); if (c.checked) CP.sel[k] = 1; else delete CP.sel[k]; cpSelBar(); }; });
+    cpSelBar();
   }
   function cpCarica(){
     var gen = CP.gen;
     cpDisegna('carico');
     if (CP.vecchia) { cpDisegna('vecchia'); return; }
-    srv('campanella', { segna: 1, sp: 'dl' }).then(function(r){
+    srv('campanella', { segna: 1, sp: 'dl', giorni: CP_GG }).then(function(r){
       if (gen !== CP.gen) return;
-      CP.ev = r.eventi || []; CP.visto = r.visto || ''; CP.spazi = r.spazi || []; CP.giorni = r.giorni || 30; CP.troppi = !!r.troppi; CP.errore = '';
+      CP.ev = cpRecenti(r.eventi); CP.visto = r.visto || ''; CP.spazi = r.spazi || []; CP.giorni = CP_GG; CP.troppi = !!r.troppi; CP.errore = '';
       CP.n = 0; cpBadge(); CP.ultimo = Date.now();
       if (CP.aperta) cpDisegna();
     }).catch(function(e){
@@ -23591,7 +22918,7 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
       var v = ordinate(), dove = st.percorso[st.percorso.length - 1] || {};
       box.innerHTML = barraSpazi() + '<div class="ix-bar">'
         + '<nav class="ix-path" aria-label="Percorso">' + st.percorso.map(function(p, i){ return '<button class="ix-bc" data-i="' + i + '" data-drop="' + esc(p.id) + '">' + (i === 0 ? '🏠 ' : '') + esc(p.nome) + '</button>'; }).join('<span class="ix-sep">›</span>') + '</nav>'
-        + '<div class="ix-azioni">' + (puo(2) ? '<button class="ix-btn pri" id="ix-up">⬆ Carica file</button>' : '') + (CARTELLE_OK && puo(2) ? '<button class="ix-btn" id="ix-updir">📁 Carica cartella</button>' : '') + (puo(2) ? '<button class="ix-btn" id="ix-new">＋ Nuova cartella</button>' : '')
+        + '<div class="ix-azioni">' + (puo(2) ? '<button class="ix-btn pri" id="ix-up">⬆ Carica file</button>' : '') + (CARTELLE_OK && puo(2) ? '<button class="ix-btn" id="ix-updir">📁 Carica cartella</button>' : '') + (puo(2) ? '<button class="ix-btn" id="ix-new">＋ Nuova cartella</button>' : '') + (st.srv && puo(3) ? '<button class="ix-btn" id="ix-rg" title="Rinomina i PDF selezionati (o tutti quelli della cartella) secondo le regole: verbali di prelievo e lettere di richiesta prove">✎ Rinomina guidata</button>' : '')
           + (st.srv && adm ? '<button class="ix-btn" id="ix-perm" title="Chi può fare cosa in questa cartella">🔒 Permessi</button>' : '')
           + (EMAIL && st.srv && adm && st.ver ? '<button class="ix-btn" id="ix-regola" title="Chi avvisare per questa cartella (vale anche per le sottocartelle)">🔔 Avvisi</button><button class="ix-btn ix-avn" id="ix-avvisi" title="Avvisi pronti, da inviare"' + (st.avvisiN ? '' : ' hidden') + '>✉ Da inviare <span class="ix-badge" id="ix-avvisi-n">' + st.avvisiN + '</span></button>' : '')
           + (st.srv && !adm && st.perm ? '<span class="ix-perm-badge lv' + st.perm.liv + '" title="Il tuo permesso in questa cartella">🔒 ' + esc(st.perm.nome) + '</span>' : '') + '<button class="ix-btn" id="ix-ref" title="Aggiorna">⟳</button>' + (st.srv ? '<button class="ix-btn" id="ix-cal" title="Calendario e recap">📅 Calendario' + (st.novita ? ' <span class="ix-badge">' + st.novita + '</span>' : '') + '</button>' : '') + (adm && st.srv ? '<button class="ix-btn" id="ix-spazio" title="Spazio su Google Drive">💾 Spazio</button>' : '') + '' + (adm ? '<a class="ix-btn" id="ix-drive" target="_blank" rel="noopener" href="https://drive.google.com/drive/folders/' + esc(st.cur) + '">Apri in Drive ↗</a>' : '') + '</div>'
@@ -23645,6 +22972,7 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
     if ((b = $('ix-dir'))) b.onchange = function(){ caricaFile(this.files); this.value = ''; };
     if ((b = $('ix-file'))) b.onchange = function(){ caricaFile(this.files); this.value = ''; };
     if ((b = $('ix-new'))) b.onclick = nuovaCartella;
+    if ((b = $('ix-rg'))) b.onclick = function(){ rinominaGuidata(); };   // 39.6
     if ((b = $('ix-perm'))) b.onclick = permessi;
     if ((b = $('ix-nda-f'))) b.onclick = function(){ st.soloNda = !st.soloNda; disegna(); };
     if ((b = $('ix-ref'))) b.onclick = aggiorna;
@@ -23825,25 +23153,28 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
         voci.push({ nome: d, blob: null, quando: f.modifiedTime }); z.cartelle++; z.passo('Leggo le cartelle… ' + z.cartelle);
         return elenco(f.id).then(function(l){ return l.reduce(function(p, x){ return p.then(function(){ return visita(x, d, prof + 1); }); }, Promise.resolve()); });
       }
+      if (f._dir && !dir) {   // 39.7: i file delle notifiche, ognuno nella cartella da cui viene
+        var dd = nomePulito(f._dir) + '/'; if (!usati['§' + dd.toLowerCase()]) { usati['§' + dd.toLowerCase()] = 1; voci.push({ nome: dd, blob: null }); } dir = dd;
+      }
       voci.push({ f: f, nome: dir + libero(dir, nomePulito(nomeEsportato(f))), quando: f.modifiedTime }); z.tot += +f.size || 0; z.n++;
       return Promise.resolve();
     };
     return items.reduce(function(p, f){ return p.then(function(){ return visita(f, '', 0); }); }, Promise.resolve()).then(function(){ return voci; });
   }
   function scaricaBlob(f){
-    if (st.srv) return srv('scarica', { id: f.id }, true).then(function(r){ return r.blob(); });
+    if (st.srv) return srv('scarica', f._sp ? { id: f.id, sp: f._sp } : { id: f.id }, true).then(function(r){ return r.blob(); });   // 39.7: dallo spazio della notifica
     var g = /^application\/vnd\.google-apps\./.test(f.mimeType || ''), e = ESP[f.mimeType] || ['application/pdf', '.pdf'];
     return (st.token && st.scade > Date.now() + 30000 ? Promise.resolve() : chiediToken(true)).then(function(){
       return fetch(API + '/files/' + f.id + (g ? '/export?mimeType=' + encodeURIComponent(e[0]) : '?alt=media&' + DR), { headers: { Authorization: 'Bearer ' + st.token } });
     }).then(function(r){ if (!r.ok) throw new Error('Download non riuscito (' + r.status + ')'); return r.blob(); });
   }
   function salvaBlob(b, nome){ var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 8000); }
-  function scaricaZip(items){
+  function scaricaZip(items, nomeDato){
     items = (items || []).filter(Boolean);
     if (!items.length) { avviso('Spunta prima i file o le cartelle da scaricare.', 'info'); return; }
     if (items.length === 1 && items[0].mimeType !== CARTELLA) return scarica(items[0]);   // un file solo: come sempre, senza ZIP
     var dove = (st.percorso[st.percorso.length - 1] || {}).nome || 'Interscambio';
-    var nomeZip = nomePulito(items.length === 1 ? items[0].name : dove) + '.zip';
+    var nomeZip = nomeDato || (nomePulito(items.length === 1 ? items[0].name : dove) + '.zip');   // 39.7: le notifiche danno il nome
     var box = document.createElement('div'); box.className = 'ix-modale'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Scarico ' + nomeZip);
     box.innerHTML = '<div class="ix-mod-card ix-zip"><div class="ix-mod-t">⬇ ' + esc(nomeZip) + '</div><div class="ix-zip-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>'
       + '<div class="ix-zip-t" aria-live="polite">Preparo l\'elenco…</div><div class="ix-mod-act"><button class="ix-btn" data-z="no">Annulla</button></div></div>';
@@ -23902,7 +23233,76 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
       return via();
     }).catch(function(e){ if (z.annulla) return; chiudi(); avviso((e && e.message) || 'Download non riuscito.', 'error'); });
   }
-  window.MQInterscambio = { apri: avvia, utente: utente, mostra: mostra, novita: novitaHome, _st: st, _caricaVoci: caricaVoci, email: EMAIL ? emailApi : null, campanella: { conta: cpConta, apri: cpApri, chiudi: cpChiudi, _cp: CP } };
+  /* 39.0 · CONSEGNE CUBETTI: il Registro CLS manda qui il verbale di consegna (PDF) e lo mettiamo nello spazio
+     Laboratori → cartella del laboratorio → «Consegne Cubetti CLS» → «ICM» o «DL» (le cartelle si creano se mancano).
+     Nome: «ICM 156 - Consegna cubetti 28 gg - 25-11-2026.pdf» · «DL 001 - Consegna cubetti - 25-11-2026.pdf»
+     (per la DL il progressivo è solo nel nome, contato nella cartella del laboratorio). Azioni della funzione di sempre:
+     stato, elenco, crea, carica, caricato. Se nella cartella ICM c'è già un verbale con lo stesso numero lo dice (dup). */
+  var CONS_DIR = 'Consegne Cubetti CLS';
+  function consNorm(x){ return String(x == null ? '' : x).toLowerCase().replace(/\s+/g, ' ').trim(); }
+  function consElenco(id){
+    var tutti = [];
+    var pg = function(tok){ return srv('elenco', { id: id, tok: tok || '', sp: 'lab' }).then(function(j){ tutti = tutti.concat(j.files || []); return j.nextPageToken ? pg(j.nextPageToken) : tutti; }); };
+    return pg('');
+  }
+  function consCartella(parent, nome){
+    return consElenco(parent).then(function(l){
+      var f = l.filter(function(x){ return x.mimeType === CARTELLA && consNorm(x.name) === consNorm(nome); })[0];
+      return f ? f.id : srv('crea', { parent: parent, nome: nome, sp: 'lab' }).then(function(j){ return j.id; });
+    });
+  }
+  function consPut(loc, blob){
+    return new Promise(function(ok, ko){
+      var x = new XMLHttpRequest(); x.open('PUT', loc);
+      x.onload = function(){ if (x.status >= 200 && x.status < 300) { var r0 = {}; try { r0 = JSON.parse(x.responseText || '{}'); } catch(e){} ok(r0); } else ko(new Error('caricamento interrotto (' + x.status + ')')); };
+      x.onerror = function(){   // il browser non può inviare direttamente a Google: il file passa dalla funzione
+        var u = utenteSito() || {}, b64 = function(t){ try { return btoa(unescape(encodeURIComponent(t || ''))); } catch(e){ return ''; } }, k = chiaveSb();
+        fetch(DEF.server + '?a=put', { method: 'POST', headers: { apikey: k, Authorization: 'Bearer ' + k, 'Content-Type': 'application/pdf', 'x-mq-u': b64(u.nome), 'x-mq-p': b64(u.pw), 'x-mq-loc': loc }, body: blob })
+          .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(z){ if (!r.ok) throw new Error(z.errore || 'caricamento non riuscito'); ok(z); }); })
+          .catch(ko);
+      };
+      x.send(blob);
+    });
+  }
+  function consegnaVerbale(o){   // o: { lab, canale: 'icm'|'dl', gg, num, dataC, blob }
+    if (!DEF.server) return Promise.reject(new Error('Interscambio non collegato'));
+    var dataTxt = String(o.dataC || '').split('-').reverse().join('-');
+    var sotto = o.canale === 'dl' ? 'DL' : 'ICM', percorso = '';
+    return srv('stato', { sp: 'lab' }).then(function(s){
+      if (s.inattivo) throw new Error(s.inattivo);
+      if (!s.spazio) throw new Error('per lo spazio Laboratori va aggiornata la funzione «interscambio»');
+      var labId = '';
+      if (s.lab) { if (consNorm(s.lab) === consNorm(o.lab) && s.root) labId = s.root.id; }   // un laboratorio: solo la sua cartella
+      else (s.labs || []).forEach(function(x){ if (!labId && consNorm(x.nome) === consNorm(o.lab)) labId = x.id || ''; });
+      if (!labId) throw new Error('nell\'Interscambio non c\'è la cartella del laboratorio «' + o.lab + '» (Interscambio → Laboratori)');
+      var nomeLab = ((s.labs || []).filter(function(x){ return x.id === labId; })[0] || {}).cartella || o.lab;
+      percorso = nomeLab + ' › ' + CONS_DIR + ' › ' + sotto;
+      return consCartella(labId, CONS_DIR).then(function(c){ return consCartella(c, sotto); });
+    }).then(function(dir){
+      return consElenco(dir).then(function(files){
+        var nome, dup = '', progr = 0;
+        if (o.canale === 'dl') {
+          files.forEach(function(f){ var m = /^DL\s*0*(\d+)/i.exec(f.name || ''); if (m) progr = Math.max(progr, +m[1]); });
+          progr++;
+          nome = 'DL ' + String(progr).padStart(3, '0') + ' - Consegna cubetti - ' + dataTxt + '.pdf';
+        } else {
+          var n = String(o.num || '').replace(/\D/g, '');
+          files.forEach(function(f){ var m = /^ICM\s*0*(\d+)\b/i.exec(f.name || ''); if (m && n && +m[1] === +n && !dup) dup = f.name; });
+          nome = 'ICM ' + (n || 'senza numero') + ' - Consegna cubetti ' + (o.gg || 28) + ' gg - ' + dataTxt + '.pdf';
+        }
+        return srv('carica', { sp: 'lab', parent: dir, nome: nome, tipo: 'application/pdf', dim: o.blob.size })
+          .then(function(j){ return consPut(j.location, o.blob); })
+          .then(function(fz){
+            var id = fz && fz.id;
+            return (id ? srv('caricato', { id: id, sp: 'lab' }).catch(function(){}) : Promise.resolve()).then(function(){
+              notifica('carica', '📁 Interscambio Laboratori — ' + chiLabel() + ' ha caricato 1 file in «' + percorso + '»:\n• ' + nome);
+              return { id: id || '', nome: nome, percorso: percorso, dup: dup, progr: progr };
+            });
+          });
+      });
+    });
+  }
+  window.MQInterscambio = { consegna: consegnaVerbale, apri: avvia, utente: utente, mostra: mostra, novita: novitaHome, _st: st, _caricaVoci: caricaVoci, email: EMAIL ? emailApi : null, campanella: { conta: cpConta, apri: cpApri, chiudi: cpChiudi, _cp: CP } };
   try { cpAvvia(); } catch(e){ console.warn('campanella', e); }   // 34.7
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', avvia); else avvia();
 })();
@@ -24219,7 +23619,6 @@ html[data-mqv="sfuma"]::view-transition-new(root){animation:mqvSotto .24s ease b
     'interscambio':         { n:'Interscambio',         d:'Documenti con la Direzione Lavori e i laboratori',   k:'dl',  i:'scambio',     f:'DL e laboratori' },
     'opere-lineari':        { n:'Opere',                d:'Muri, barriere, rilevati e prove terre',             k:'op',  i:'opere',       f:'Opere civili' },
     'verifica-verbali':     { n:'Verifica verbali',     d:'Controllo col registro e firma, CLS e malte',        k:'cls', i:'verifica',    f:'Calcestruzzo e malte' },
-    'verbale-cls':          { n:'Verbale consegna',     d:'Consegna dei cubetti ai laboratori',                 k:'cls', i:'consegna',    f:'Calcestruzzo' },
     'firma-pdf':            { n:'Firma PDF',            d:'Firma uno o più PDF in un colpo solo',               k:'pdf', i:'firma',       f:'Documenti PDF' },
     'editor-pdf':           { n:'Editor PDF',           d:'Testo, riquadri, firme e pagine',                    k:'pdf', i:'editor',      f:'Documenti PDF' },
     'rinomina':             { n:'Rinomina PDF',         d:'Nomi in serie per molti PDF insieme',                k:'pdf', i:'rinomina',    f:'Documenti PDF' },
@@ -24227,7 +23626,7 @@ html[data-mqv="sfuma"]::view-transition-new(root){animation:mqvSotto .24s ease b
     'editor-cartellini':    { n:'Editor cartellini',    d:'Cartellini dei cubetti da immagine o PDF',           k:'cls', i:'cartellino',  f:'Calcestruzzo' },
     'spacchetta-targhette': { n:'Spacchetta targhette', d:'Un PDF per ogni targhetta del foglio',               k:'cls', i:'targhette',   f:'Calcestruzzo' }
   };
-  var ORDINE = ['registro','interscambio','opere-lineari','verifica-verbali','verbale-cls','firma-pdf','editor-pdf','rinomina','sostituzione','editor-cartellini','spacchetta-targhette'];
+  var ORDINE = ['registro','interscambio','opere-lineari','verifica-verbali','firma-pdf','editor-pdf','rinomina','sostituzione','editor-cartellini','spacchetta-targhette'];
   var COLORI = { cls:['232,102,30','255,150,90'], pdf:['141,182,238','157,195,245'], dl:['67,185,110','112,214,152'], op:['56,178,166','120,226,213'] };
 
   function $(id){ return document.getElementById(id); }
@@ -24327,7 +23726,7 @@ html[data-mqv="sfuma"]::view-transition-new(root){animation:mqvSotto .24s ease b
       if (ol && ol.n) return { c: ol.att ? 'ok' : '', h:'<span class="tx"><span class="n">' + ol.n + '</span> ' + (ol.n === 1 ? 'opera' : 'opere') + ' · <span class="n">' + Math.round((ol.p || 0) * 100) + '%</span> fatto</span>' };
       return { c:'', h:'<span class="tx">' + testo(s.f) + '</span>' };
     }
-    if (k === 'verbale-cls'){
+    if (k === 'verbale-cls-tolto'){   // 39.0: la sezione non c'è più
       var u = ultimoConsegna();
       if (u && u.num) return { c:'', h:'<span class="tx">Ultimo n. <span class="n">' + testo(u.num) + '</span>' + (u.lab ? ' · ' + testo(u.lab) : '') + (u.data ? ' · ' + testo(String(u.data).slice(0, 5)) : '') + '</span>' };
     }
@@ -28996,7 +28395,7 @@ window.MQOpere3D = (function(){
       var ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.Float32BufferAttribute([xa - mrg, 0, 0, xa + L + mrg, 0, 0], 3)); var al = new THREE.LineSegments(ag, MAT.asse); al.renderOrder = -1; mondo.add(al);
       // i pezzi: fatti (pieni), da fare (trasparenti), spigoli
       if (opachi.length) { mOpachi = new THREE.Mesh(solido(THREE, opachi), MAT.pieno); mOpachi.userData.l = opachi; mondo.add(mOpachi); mondo.add(new THREE.LineSegments(spigoli(THREE, opachi), MAT.spig)); }
-      if (fantasmi.length) { mFantasmi = new THREE.Mesh(solido(THREE, fantasmi), MAT.fantasma); mFantasmi.userData.l = fantasmi; mFantasmi.renderOrder = 2; mondo.add(mFantasmi); var lf = new THREE.LineSegments(spigoli(THREE, fantasmi), MAT.spigF); lf.renderOrder = 2; mondo.add(lf); }
+      if (fantasmi.length) { mFantasmi = new THREE.Mesh(solido(THREE, fantasmi), MAT.fantasma); mFantasmi.userData.l = fantasmi; mFantasmi.renderOrder = 2; mondo.add(mFantasmi); var lf = new THREE.LineSegments(spigoli(THREE, fantasmi.filter(function(q){ return !/\|n\d$/.test(q.k); })), MAT.spigF); lf.renderOrder = 2; mondo.add(lf); }   // 37.9: dentro il muro da fare niente spigoli delle nervature (solo il loro velo): si legge il numero
       if (sc.linee && sc.linee.length) {   // 37.4: le quote (linee sottili: linea di quota, richiami, tagli)
         var pq = []; sc.linee.forEach(function(q){ for (var i = 0; i + 5 < q.length; i += 6) pq.push(q[i] - x0, q[i + 1] * E, q[i + 2], q[i + 3] - x0, q[i + 4] * E, q[i + 5]); });
         if (pq.length) { var gq = new THREE.BufferGeometry(); gq.setAttribute('position', new THREE.Float32BufferAttribute(pq, 3)); var lq = new THREE.LineSegments(gq, MAT.quote); lq.renderOrder = 5; mondo.add(lq); }
@@ -35814,7 +35213,14 @@ window.MQOpere3D = (function(){
           }
           hmax = Math.max(hmax, sF + h);
           var ncS = nomeConcioM(r, true);   // il numero del concio dipinto sulla sua faccia vista
-          if (una && ncS) scritteM.push({ x: (a + b) / 2, y: y1 + h * .56, z: zF + sM * .03, n: sM, t: ncS, h: Math.max(.25, Math.min(.85, (b - a) * .34, h * .3)), w: (b - a) * .9 });
+          if (una && ncS) {
+            var hS = Math.max(.25, Math.min(.85, (b - a) * .34, h * .3)), yS = y1 + h * .56;
+            scritteM.push({ x: (a + b) / 2, y: yS, z: zF + sM * .03, n: sM, t: ncS, h: hS, w: (b - a) * .9 });
+            // 37.9: il numero anche DIETRO (dalla parte delle nervature o della scarpa): si legge da tutte e due le parti e,
+            // col muro ancora da fare (trasparente), si vede dentro al muro da qualsiasi lato
+            var zD = pref ? zF - sM * .19 : zF - sM * (se + Math.max(0, h - .9) / 10 * (1 - .56) + .05);
+            scritteM.push({ x: (a + b) / 2, y: yS, z: zD, n: -sM, t: ncS, h: hS, w: (b - a) * (pref ? .4 : .9) });
+          }
         } else if (op.tipo === 'barriera') {
           var hb = hDi(i), cB = num(par.cB) || .8, cH = num(par.cH) || .6;
           if (una && r.campata != null && r.campata !== '') et.push({ x: (a + b) / 2, y: q0 + cH + hb + .5, z: zc, t: String(r.campata) + (r.tratto != null && r.tratto !== '' ? ' · ' + r.tratto : ''), c: ET_T.c, bg: ET_T.bg, k: ET_T.k });
@@ -36049,6 +35455,96 @@ window.MQOpere3D = (function(){
 <style id="mq-ix-senza-email-css">
 /* 37.8 · niente email: il campo «Email» del modulo «Aggiungi utente» non c'è più */
 #new-em-row{display:none!important;}
+</style>
+<style id="mq-consegne-391">
+/* 39.1 · consegne da PC: lista alta, righe in colonna, WBS da spuntare, pulsante sempre in vista */
+#tab-registro .reg-cons-tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:2px 0 8px;}
+#tab-registro #reg-cons-cerca{flex:0 1 340px;min-width:200px;}
+#tab-registro .reg-cons-aiuto{font-size:11.5px;color:var(--muted);line-height:1.4;}
+#tab-registro .reg-cons-aiuto b{color:var(--text);font-weight:600;}
+#tab-registro .reg-cons-list{max-height:calc(100vh - 230px);min-height:260px;overscroll-behavior:contain;}
+#tab-registro .reg-cons-row{display:grid;grid-template-columns:26px minmax(150px,max-content) 64px 150px 84px minmax(0,1fr);gap:10px;align-items:center;user-select:none;}
+#tab-registro .reg-cons-row .cons-x{margin-left:0;max-width:none;text-align:right;}
+#tab-registro .cons-wbs{display:flex;align-items:center;gap:10px;cursor:pointer;z-index:2;user-select:none;}
+#tab-registro .cons-wbs input{width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--accent);}
+#tab-registro .cons-wbs:hover{color:var(--text);}
+#tab-registro .reg-cons-piede{position:sticky;bottom:0;z-index:6;background:var(--surface);padding:10px 0 6px;margin:0;border-top:1px solid var(--border);}
+#tab-registro .reg-cons-sel{font-weight:700;color:var(--accent);font-size:13px;}
+/* 39.2 · scritte più grandi: WBS e prelievi */
+#tab-registro .cons-wbs{font-size:14.5px;padding:9px 12px;letter-spacing:.05em;}
+#tab-registro .cons-wbs small{font-size:12.5px;}
+#tab-registro .cons-wbs input{width:20px;height:20px;}
+#tab-registro .reg-cons-row .cons-v{font-size:16px;}
+#tab-registro .reg-cons-row .cons-c,#tab-registro .reg-cons-row .cons-m{font-size:14.5px;}
+#tab-registro .reg-cons-row .cons-x{font-size:13.5px;}
+#tab-registro .reg-cons-row .cons-urg.sca{font-size:11.5px;}
+#tab-registro .reg-cons-row{grid-template-columns:28px minmax(175px,max-content) 72px 170px 92px minmax(0,1fr);}
+@media (max-width:640px){
+  #tab-registro .reg-cons-list{max-height:none;min-height:0;overflow:visible;}
+  #tab-registro .reg-cons-row{display:flex;}
+  #tab-registro .cons-wbs{position:static;}
+  #tab-registro .reg-cons-aiuto{display:none;}
+  #tab-registro #reg-cons-cerca{flex:1 1 100%;}
+  #tab-registro .reg-cons-piede{flex-wrap:wrap;}
+}
+</style>
+<style id="mq-anteprima-395">
+/* 39.5 · anteprima PDF dell'Interscambio: barra dello zoom, pagine, strato di testo selezionabile */
+.ix-sch-prev{position:relative;touch-action:pan-x pan-y;}
+.ix-sch-prev.con-barra{padding-top:62px;}
+.ix-pv-bar{position:absolute;top:0;left:0;right:0;z-index:6;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;background:rgba(13,15,18,.94);border-bottom:1px solid var(--border);backdrop-filter:blur(6px);}
+.ix-pv-b{min-width:40px;height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font:600 14px var(--ui);cursor:pointer;}
+.ix-pv-b:hover{border-color:var(--accent);}
+.ix-pv-b.on{background:color-mix(in srgb,var(--accent) 22%,transparent);border-color:var(--accent);color:#fff;}
+.ix-pv-pc{min-width:70px;font-variant-numeric:tabular-nums;}
+.ix-pv-sep{width:1px;height:22px;background:var(--border2);margin:0 4px;}
+.ix-pv-n{margin-left:auto;color:var(--muted);font-size:12.5px;}
+.ix-pv-pag{display:flex;flex-direction:column;align-items:center;gap:12px;width:max-content;min-width:100%;margin:0 auto;}
+.ix-pv-p{position:relative;flex:none;background:#fff;border-radius:3px;box-shadow:0 2px 10px rgba(0,0,0,.5);overflow:hidden;}
+.ix-pv-p canvas{position:absolute;inset:0;width:100% !important;height:100% !important;max-width:none !important;border-radius:0 !important;box-shadow:none !important;}
+.ix-sch-prev .textLayer{position:absolute;inset:0;overflow:hidden;line-height:1;text-align:initial;-webkit-text-size-adjust:none;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;z-index:2;
+  user-select:text !important;-webkit-user-select:text !important;cursor:text;}
+.ix-sch-prev .textLayer span,.ix-sch-prev .textLayer br{color:transparent;position:absolute;white-space:pre;transform-origin:0% 0%;cursor:text;}
+.ix-sch-prev .textLayer span.markedContent{top:0;height:0;}
+.ix-sch-prev .textLayer ::selection{background:rgba(0,110,255,.32);color:transparent;}
+.ix-sch-prev .textLayer .endOfContent{display:block;position:absolute;inset:100% 0 0;z-index:-1;cursor:default;user-select:none;}
+.ix-sch-prev .textLayer.selecting .endOfContent{top:0;}
+.ix-sch-prev.mano,.ix-sch-prev.mano .textLayer,.ix-sch-prev.mano .textLayer span{cursor:grab !important;}
+.ix-sch-prev.mano .textLayer{user-select:none !important;-webkit-user-select:none !important;}
+.ix-sch-prev.tira,.ix-sch-prev.tira *{cursor:grabbing !important;}
+@media (max-width:700px){ .ix-pv-bar{flex-wrap:nowrap;gap:5px;padding:6px 8px;} .ix-pv-b{height:34px;padding:0 9px;min-width:36px;} .ix-pv-pc{min-width:58px;} .ix-pv-l,.ix-pv-n,.ix-pv-sep{display:none;} .ix-sch-prev.con-barra{padding-top:54px;} }
+</style>
+<style id="mq-rinomina-396">
+/* 39.6 · Rinomina guidata */
+.ix-rg{max-width:min(980px,96vw);width:100%;}
+.ix-rg code{font:12px var(--dati);background:var(--field);padding:1px 6px;border-radius:5px;}
+.ix-rg-stato{font-size:13px;color:var(--muted);margin:6px 0 8px;}
+.ix-rg-lista{display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow:auto;padding-right:2px;}
+.ix-rg-r{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;align-items:start;border:1px solid var(--border2);border-radius:12px;padding:10px 12px;background:var(--surface);}
+.ix-rg-ck{display:grid;place-items:center;padding-top:22px;} .ix-rg-ck input{width:20px;height:20px;accent-color:var(--accent);}
+.ix-rg-da{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-bottom:6px;}
+.ix-rg-old{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;}
+.ix-rg-tipo{font-weight:700;font-size:11.5px;border-radius:999px;padding:2px 9px;border:1px solid var(--border2);color:var(--text);white-space:nowrap;}
+.ix-rg-tipo.t-verbale{border-color:#43b96e;color:#7fe0a3;} .ix-rg-tipo.t-lettera{border-color:#4aa3df;color:#9fd2f5;} .ix-rg-tipo.t-no{border-color:#e5484d;color:#ff9a9d;}
+.ix-rg-in{width:100%;box-sizing:border-box;background:var(--field);border:1px solid var(--border2);color:var(--text);border-radius:9px;padding:9px 11px;font:600 14px var(--ui);}
+.ix-rg-in:focus{border-color:var(--accent);outline:none;}
+.ix-rg-info{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);margin-top:5px;} .ix-rg-info .w{color:#FFB27A;}
+.ix-rg-st{font-size:12px;font-weight:700;margin-top:3px;} .ix-rg-st.ok{color:#43b96e;} .ix-rg-st.ko{color:#ff8a7d;}
+</style>
+<style id="mq-notifiche-397">
+/* 39.7 · campanella: caselle per scaricare i file di più notifiche */
+.mq-nf-row{display:flex;align-items:stretch;gap:0;}
+.mq-nf-row > .mq-nf-i{flex:1 1 auto;min-width:0;}
+.mq-nf-ck{flex:0 0 34px;display:grid;place-items:center;cursor:pointer;}
+.mq-nf-ck input{width:18px;height:18px;accent-color:#E8661E;cursor:pointer;}
+.mq-nf-ck.vuoto{cursor:default;}
+.mq-nf-sel{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--border);background:var(--surface);flex-wrap:wrap;}
+.mq-nf-sel[hidden]{display:none !important;}
+.mq-nf-tutte{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--text);cursor:pointer;}
+.mq-nf-tutte input{width:18px;height:18px;accent-color:#E8661E;}
+.mq-nf-cnt{flex:1 1 auto;font-size:12.5px;color:var(--muted);min-width:120px;}
+.mq-nf-dl{min-height:38px;}
+.mq-nf-dl:disabled{opacity:.5;cursor:not-allowed;}
 </style>
 </body>
 </html>
