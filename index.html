@@ -17684,7 +17684,7 @@ setTool("erase");
 <script>
   /* ═══ NUMERO DI AGGIORNAMENTO DEL SITO ═══
      Per cambiarlo in futuro, modifica SOLO la riga qui sotto. */
-  window.APP_VERSION = 'Versione 39.7';
+  window.APP_VERSION = 'Versione 40.1';
   (function(){
     function apply(){ document.querySelectorAll('.app-ver').forEach(function(el){ el.textContent = window.APP_VERSION; }); }
     if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',apply);
@@ -21060,7 +21060,10 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
     return out;
   }
   function rgTesto(f){   // il testo delle prime 3 pagine ('' se è una scansione o non si legge)
-    return Promise.all([scaricaBlob(f), window.MQLib ? MQLib.serve(['pdfjs']).catch(function(){}) : 0]).then(function(x){ return x[0].arrayBuffer(); }).then(function(buf){
+    return Promise.all([scaricaBlob(f), window.MQLib ? MQLib.serve(['pdfjs']).catch(function(){}) : 0]).then(function(x){ return x[0].arrayBuffer(); }).then(rgTestoBuf).catch(function(){ return ''; });
+  }
+  function rgTestoBuf(buf){   // 39.8
+    return Promise.resolve(window.MQLib ? MQLib.serve(['pdfjs']).catch(function(){}) : 0).then(function(){
       if (typeof pdfjsLib === 'undefined') return '';
       return pdfjsLib.getDocument({ data: buf }).promise.then(function(pdf){
         var n = Math.min(pdf.numPages, 3), parti = [], seq = Promise.resolve();
@@ -21074,7 +21077,7 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
     if (m) return { y: m[3].length === 2 ? 2000 + +m[3] : +m[3], m: +m[2], d: +m[1], da: 'data della lettera' };
     m = /(20\d{2})[.\-_](\d{2})[.\-_](\d{2})/.exec(nome); if (m) return { y: +m[1], m: +m[2], d: +m[3], da: 'data nel nome' };
     m = /^(\d{2})[.\-_](\d{2})[.\-_](\d{2})(?!\d)/.exec(nome); if (m) return { y: 2000 + +m[1], m: +m[2], d: +m[3], da: 'data nel nome' };
-    var d = new Date(f.modifiedTime || Date.now()); return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), da: 'data del caricamento', dubbio: true };
+    var d = new Date(f.modifiedTime || Date.now()); return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), da: f._locale ? 'data del file' : 'data del caricamento', dubbio: true };
   }
   function rgDue(n){ return (n < 10 ? '0' : '') + n; }
   // la proposta per un file: { tipo, nome, fonte, avvisi[] }
@@ -21086,16 +21089,18 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
       var lista = ct.length ? ct : [], fonte = 'testo della lettera';
       if (!lista.length) {   // scansione: dal nome (…_SL04_00113-00119)
         var mm = /([A-Z]{2,3}\d{2,3})[\s_\-]+(\d{5})(?:\s*-\s*(\d{5}))?/i.exec(base);
-        if (mm) { lista = [{ w: mm[1].toUpperCase(), n: mm[2] }]; if (mm[3]) lista.push({ w: mm[1].toUpperCase(), n: mm[3] }); fonte = 'nome del file (la lettera non ha testo)'; }
+        var sn = /malt/i.test(base + ' ' + testo) ? 'MI' : 'CZ';   // 40.0: malta o calcestruzzo, dalle parole
+        if (mm) { lista = [{ w: mm[1].toUpperCase(), s: sn, n: mm[2] }]; if (mm[3]) lista.push({ w: mm[1].toUpperCase(), s: sn, n: mm[3] }); fonte = 'nome del file (la lettera non ha testo)'; }
       }
       if (!lista.length) return { tipo: 'lettera', nome: '', fonte: '', avvisi: ['non trovo i numeri dei prelievi: scrivi tu il nome'] };
-      var per = {}; lista.forEach(function(c){ (per[c.w] = per[c.w] || []).push(+c.n); });
-      var ws = Object.keys(per).sort(function(a, b){ return per[b].length - per[a].length; }), w = ws[0], nn = per[w];
-      if (ws.length > 1) avv.push('nella lettera ci sono anche ' + ws.slice(1).map(function(x){ return x + ' (' + per[x].length + ')'; }).join(', '));
+      var per = {}; lista.forEach(function(c){ var k = c.w + '|' + (c.s || 'CZ'); (per[k] = per[k] || []).push(+c.n); });   // 40.0: WBS e serie (CZ / MI)
+      var ws = Object.keys(per).sort(function(a, b){ return per[b].length - per[a].length; }), k0 = ws[0], w = k0.split('|')[0], serie = k0.split('|')[1], nn = per[k0];
+      var nomeK = function(k){ var p = k.split('|'); return p[0] + '-' + p[1]; };
+      if (ws.length > 1) avv.push('nella lettera ci sono anche ' + ws.slice(1).map(function(x){ return nomeK(x) + ' (' + per[x].length + ')'; }).join(', '));
       var a = Math.min.apply(null, nn), b = Math.max.apply(null, nn), z = function(x){ return String(x).padStart(5, '0'); };
-      var dt = rgData(testo, base, f); if (dt.dubbio) avv.push('data non trovata nella lettera: uso quella del caricamento');
-      return { tipo: 'lettera', nome: String(dt.y).slice(-2) + '.' + rgDue(dt.m) + '.' + rgDue(dt.d) + '_Lettera Laboratorio Calcestruzzo_' + w + '_' + z(a) + (b !== a ? '-' + z(b) : '') + '.pdf',
-        fonte: fonte + ' · ' + dt.da + ' · ' + nn.length + (nn.length === 1 ? ' prelievo' : ' prelievi'), avvisi: avv };
+      var dt = rgData(testo, base, f); if (dt.dubbio) avv.push('data non trovata nella lettera: uso ' + dt.da + ', controlla');
+      return { tipo: 'lettera', nome: String(dt.y).slice(-2) + '.' + rgDue(dt.m) + '.' + rgDue(dt.d) + '_Lettera Laboratorio ' + (serie === 'MI' ? 'Malta' : 'Calcestruzzo') + '_' + w + '_' + z(a) + (b !== a ? '-' + z(b) : '') + '.pdf',
+        fonte: fonte + ' · ' + dt.da + ' · ' + nn.length + (nn.length === 1 ? ' prelievo' : ' prelievi') + (serie === 'MI' ? ' di malta' : ''), avvisi: avv, serie: serie };
     }
     if (verbale) {
       var conta = {}; ct.forEach(function(c){ conta[c.c] = (conta[c.c] || 0) + 1; });
@@ -21114,7 +21119,7 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
     if (!file.length) { avviso(scelti.length ? 'Tra i file scelti non ci sono PDF.' : 'In questa cartella non ci sono PDF da rinominare.', 'info'); return; }
     var box = document.createElement('div'); box.className = 'ix-modale'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Rinomina guidata');
     box.innerHTML = '<div class="ix-mod-card ix-mod-large ix-rg"><div class="ix-mod-t">✎ Rinomina guidata · ' + file.length + ' file' + (scelti.length ? ' scelti' : ' della cartella') + '</div>'
-      + '<p class="ix-nota">Leggo ogni PDF e propongo il nome secondo le regole. Controlla, correggi se serve e conferma. <b>Verbale di prelievo</b> → <code>SL04-CZ-00001.pdf</code> · <b>Lettera di richiesta prove</b> → <code>aa.mm.gg_Lettera Laboratorio Calcestruzzo_SL04_00113-00119.pdf</code></p>'
+      + '<p class="ix-nota">Leggo ogni PDF e propongo il nome secondo le regole. Controlla, correggi se serve e conferma. <b>Verbale di prelievo</b> → <code>SL04-CZ-00001.pdf</code> · <code>OP20-MI-00001.pdf</code> · <b>Lettera di richiesta prove</b> → <code>aa.mm.gg_Lettera Laboratorio Calcestruzzo_SL04_00113-00119.pdf</code> · <code>aa.mm.gg_Lettera Laboratorio Malta_OP20_00001-00005.pdf</code></p>'
       + '<div class="ix-rg-stato" aria-live="polite">Leggo 0 di ' + file.length + '…</div>'
       + '<div class="ix-rg-lista"></div>'
       + '<div class="ix-mod-act"><button class="ix-btn" data-a="no">Annulla</button><button class="ix-btn pri" data-a="si" disabled>Rinomina</button></div></div>';
@@ -21186,6 +21191,76 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
       });
     };
   }
+  /* 39.8 · IL NOME GIUSTO AL CARICAMENTO: legge i PDF (sul dispositivo, prima di mandarli) e propone il nome delle regole */
+  var RG_MAX = 100;
+  function rgNomiCaricamento(voci){
+    var pdf = voci.filter(function(v){ return /\.pdf$/i.test(v.file.name || '') || /pdf/.test(v.file.type || ''); });
+    if (!pdf.length) return Promise.resolve(voci);
+    if (pdf.length > RG_MAX) { avviso('Sono ' + pdf.length + ' PDF: per non rallentare non controllo i nomi (usa poi «✎ Rinomina guidata»).', 'info'); return Promise.resolve(voci); }
+    if (pdf.length > 3) avviso('Controllo i nomi di ' + pdf.length + ' PDF…', 'info');
+    var proposte = [];
+    return pdf.reduce(function(p, v){ return p.then(function(){
+      return v.file.arrayBuffer().then(rgTestoBuf).catch(function(){ return ''; }).then(function(t){
+        var pr = rgProposta({ name: v.file.name, modifiedTime: new Date(v.file.lastModified || Date.now()).toISOString(), _locale: true }, t);
+        if (pr.nome && pr.nome !== v.file.name) proposte.push({ v: v, p: pr });
+      });
+    }); }, Promise.resolve()).then(function(){
+      if (!proposte.length) return voci;   // tutto a posto: si carica senza chiedere
+      return new Promise(function(fine){
+        var box = document.createElement('div'); box.className = 'ix-modale'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Nome dei file');
+        var altri = voci.length - proposte.length, TIPI_RG = { verbale: 'Verbale di prelievo', lettera: 'Lettera richiesta prove' };
+        box.innerHTML = '<div class="ix-mod-card ix-mod-large ix-rg"><div class="ix-mod-t">✎ Il nome giusto prima di caricare</div>'
+          + '<p class="ix-nota">' + (proposte.length === 1 ? 'Questo file non ha' : 'Questi ' + proposte.length + ' file non hanno') + ' il nome delle regole: te lo propongo letto dal PDF. Puoi correggerlo o togliere la spunta per lasciare il nome com\'è.' + (altri > 0 ? ' Gli altri ' + altri + ' file vanno su con il loro nome.' : '') + '</p>'
+          + '<div class="ix-rg-lista"></div>'
+          + '<div class="ix-mod-act"><button class="ix-btn" data-a="no">Annulla</button><button class="ix-btn" data-a="orig">Carica con i nomi originali</button><button class="ix-btn pri" data-a="si">Carica</button></div></div>';
+        document.body.appendChild(box);
+        var lista = box.querySelector('.ix-rg-lista'), bSi = box.querySelector('[data-a="si"]'), righe = [];
+        var esistenti = {}; (st.voci || []).forEach(function(x){ if (x.mimeType !== CARTELLA) esistenti[String(x.name).toLowerCase()] = 1; });
+        var controlla = function(){
+          var usati = {}, n = 0;
+          voci.forEach(function(v){ if (!proposte.some(function(q){ return q.v === v; })) usati[String(v.file.name).toLowerCase()] = 1; });
+          righe.forEach(function(r){
+            var v = r.inp.value.trim(), k = v.toLowerCase(), msg = '', ko = false;
+            if (!v) { msg = 'senza nome: resta quello originale'; ko = true; }
+            else if (usati[k]) { msg = '⚠ stesso nome di un altro file che stai caricando'; ko = true; }
+            else if (esistenti[k]) msg = 'c\'è già un file con questo nome: ti chiederò se sovrascriverlo';
+            if (v) usati[k] = 1;
+            if (ko && r.ck.checked && !r.toccato) r.ck.checked = false;
+            r.stEl.textContent = msg; r.stEl.className = 'ix-rg-st' + (ko ? ' ko' : msg ? ' w' : '');
+            if (r.ck.checked && !ko) n++;
+          });
+          bSi.textContent = n ? 'Carica (' + n + (n === 1 ? ' rinominato' : ' rinominati') + ')' : 'Carica';
+        };
+        proposte.forEach(function(q){
+          var el = document.createElement('div'); el.className = 'ix-rg-r';
+          el.innerHTML = '<label class="ix-rg-ck"><input type="checkbox" checked></label><div class="ix-rg-c"><div class="ix-rg-da"><span class="ix-rg-tipo t-' + q.p.tipo + '">' + esc(TIPI_RG[q.p.tipo] || q.p.tipo) + '</span> <span class="ix-rg-old" title="Nome attuale">' + esc(q.v.file.name) + '</span></div>'
+            + '<input type="text" class="ix-rg-in" spellcheck="false" aria-label="Nome per ' + esc(q.v.file.name) + '"><div class="ix-rg-info">' + (q.p.fonte ? '<span>da: ' + esc(q.p.fonte) + '</span>' : '') + q.p.avvisi.map(function(a){ return '<span class="w">⚠ ' + esc(a) + '</span>'; }).join('') + '</div><div class="ix-rg-st"></div></div>';
+          lista.appendChild(el);
+          var r = { q: q, ck: el.querySelector('input[type=checkbox]'), inp: el.querySelector('.ix-rg-in'), stEl: el.querySelector('.ix-rg-st') };
+          r.inp.value = q.p.nome;
+          r.inp.addEventListener('input', function(){ r.toccato = false; if (!r.ck.checked && r.inp.value.trim()) r.ck.checked = true; controlla(); });
+          r.ck.addEventListener('change', function(){ r.toccato = true; controlla(); });
+          righe.push(r);
+        });
+        controlla();
+        var chiudi = function(x){ box.remove(); document.removeEventListener('keydown', tasti); fine(x); };
+        var tasti = function(e){ if (e.key === 'Escape') chiudi(null); };
+        document.addEventListener('keydown', tasti);
+        box.querySelector('[data-a="no"]').onclick = function(){ chiudi(null); };
+        box.querySelector('[data-a="orig"]').onclick = function(){ chiudi(voci); };
+        bSi.onclick = function(){
+          righe.forEach(function(r){
+            var nuovo = nomePulito(r.inp.value.trim()); if (!r.ck.checked || !nuovo || nuovo === r.q.v.file.name || /^⚠/.test(r.stEl.textContent)) return;
+            if (!/\.pdf$/i.test(nuovo)) nuovo += '.pdf';
+            var f0 = r.q.v.file, f1;
+            try { f1 = new File([f0], nuovo, { type: f0.type || 'application/pdf', lastModified: f0.lastModified }); } catch(e){ f1 = f0.slice(0, f0.size, f0.type || 'application/pdf'); f1.name = nuovo; f1.lastModified = f0.lastModified; }
+            var d = cartellaDi(r.q.v.path); r.q.v.file = f1; r.q.v.path = (d ? d + '/' : '') + nuovo;
+          });
+          chiudi(voci);
+        };
+      });
+    });
+  }
   function rinomina(f){
     var n = prompt('Nuovo nome:', f.name); if (!n || !n.trim() || n.trim() === f.name) return;
     (st.srv ? srv('rinomina', { id: f.id, nome: n.trim() }) : chiama('PATCH', API + '/files/' + f.id + '?' + DR + '&fields=id', { name: n.trim() }))
@@ -21234,10 +21309,11 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
   // file e cartelle (con sottocartelle): stessa struttura dentro la cartella aperta. Cartelle con lo stesso nome già presenti vengono riusate.
   var SISTEMA = /(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini|\._[^\/]*|~\$[^\/]*)$/i;
   function cartellaDi(p){ var i = p.lastIndexOf('/'); return i < 0 ? '' : p.slice(0, i); }
-  function caricaVoci(voci){
+  function caricaVoci(voci, nomiFatti){
     voci = (voci || []).filter(function(v){ return v && v.file && !SISTEMA.test(v.path); });
     if (!voci.length || !st.cur) return;
     if (!puo(2)) { avviso('In questa cartella puoi solo consultare: non puoi caricare file. Chiedi a ICM.', 'error'); return; }
+    if (!nomiFatti && st.srv) { rgNomiCaricamento(voci).then(function(v2){ if (v2) caricaVoci(v2, true); }); return; }   // 39.8: prima il nome giusto
     var root = st.cur, dirs = {};
     voci.forEach(function(v){ var d = cartellaDi(v.path); while (d) { dirs[d] = 1; d = cartellaDi(d); } });
     var elencoDirs = Object.keys(dirs).sort(function(a, b){ return a.split('/').length - b.split('/').length || a.localeCompare(b); });
@@ -22222,15 +22298,18 @@ ZW50ID0gJ0VsYWJvcmEgdHV0dG8nOwogIH0pOwp9KSgpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
     b.hidden = !conFile.length;
     b.innerHTML = '<label class="mq-nf-tutte"><input type="checkbox" data-cpt' + (scelti.length && scelti.length === conFile.length ? ' checked' : '') + '> Tutte</label>'
       + '<span class="mq-nf-cnt">' + (scelti.length ? scelti.length + (scelti.length === 1 ? ' notifica' : ' notifiche') + ' · ' + nf + ' file' : 'Spunta le notifiche per scaricarne i file') + '</span>'
+      + '<label class="mq-nf-dir" title="Nello ZIP: una cartella per ogni cartella d\'origine. Senza spunta: tutti i file insieme"><input type="checkbox" data-cpdir' + (cpPerCartella() ? ' checked' : '') + '> 📁 Per cartella</label>'
       + '<button type="button" class="ix-btn pri mq-nf-dl" data-cpd' + (nf ? '' : ' disabled') + '>⬇ Scarica' + (nf > 1 ? ' (ZIP)' : '') + '</button>';
     var t = b.querySelector('[data-cpt]'); if (t) { t.indeterminate = !!scelti.length && scelti.length < conFile.length;
       t.onchange = function(){ conFile.forEach(function(g){ if (t.checked) CP.sel[cpChiave(g)] = 1; else delete CP.sel[cpChiave(g)]; }); cpDisegna(); }; }
     var d = b.querySelector('[data-cpd]'); if (d) d.onclick = function(){ cpScarica(scelti); };
+    var pc = b.querySelector('[data-cpdir]'); if (pc) pc.onchange = function(){ try { localStorage.setItem('mq_nf_cartelle', pc.checked ? '1' : '0'); } catch(e){} };
   }
+  function cpPerCartella(){ try { return localStorage.getItem('mq_nf_cartelle') === '1'; } catch(e){ return false; } }   // 40.1: di solito tutti insieme
   function cpScarica(gruppi){
-    var visti = {}, items = [];
+    var visti = {}, items = [], perCartella = cpPerCartella();
     gruppi.forEach(function(g){ cpFile(g).forEach(function(f){ if (visti[f.id]) return; visti[f.id] = 1;
-      items.push({ id: f.id, name: f.nome || 'file', mimeType: 'application/octet-stream', _sp: g.sp === 'lab' ? 'lab' : 'dl', _dir: (g.sp === 'lab' ? 'Laboratori - ' : '') + (g.cartellaNome || 'Interscambio') }); }); });
+      items.push({ id: f.id, name: f.nome || 'file', mimeType: 'application/octet-stream', _sp: g.sp === 'lab' ? 'lab' : 'dl', _dir: perCartella ? (g.sp === 'lab' ? 'Laboratori - ' : '') + (g.cartellaNome || 'Interscambio') : '' }); }); });
     if (!items.length) { avviso('Le notifiche scelte non hanno file da scaricare.', 'info'); return; }
     var d = new Date(), p2 = function(x){ return String(x).padStart(2, '0'); };
     if (items.length === 1) {
@@ -35545,6 +35624,30 @@ window.MQOpere3D = (function(){
 .mq-nf-cnt{flex:1 1 auto;font-size:12.5px;color:var(--muted);min-width:120px;}
 .mq-nf-dl{min-height:38px;}
 .mq-nf-dl:disabled{opacity:.5;cursor:not-allowed;}
+</style>
+<style id="mq-nomi-398">.ix-rg-st.w{color:#FFB27A;}
+.ix-rg .ix-mod-act{flex-wrap:wrap;justify-content:flex-end;gap:8px;}
+@media (max-width:600px){ .ix-rg .ix-mod-act{flex-direction:column-reverse;align-items:stretch;} .ix-rg .ix-mod-act .ix-btn{width:100%;min-height:44px;} }</style>
+<style id="mq-selbar-399">
+/* 39.9 · la barra della selezione galleggia in basso, sempre visibile */
+#tab-interscambio .ix-selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,calc(env(safe-area-inset-bottom) + 10px));z-index:3900;
+  width:max-content;max-width:min(980px,calc(100vw - 20px));box-sizing:border-box;margin:0 !important;padding:10px 12px;border-radius:14px;
+  background:var(--surface);border:1px solid var(--accent);box-shadow:0 14px 40px rgba(0,0,0,.55),0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent);
+  animation:mqSelSu .18s ease-out;}
+#tab-interscambio .ix-selbar b{font-size:14px;}
+#tab-interscambio .ix-selbar #ix-sel-zip{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;}
+@keyframes mqSelSu{from{opacity:0;transform:translate(-50%,14px);}to{opacity:1;transform:translate(-50%,0);}}
+#tab-interscambio:has(.ix-selbar) .ix-lista{margin-bottom:96px;}
+@media (max-width:640px){
+  #tab-interscambio .ix-selbar{width:calc(100vw - 16px);justify-content:center;gap:6px;padding:8px;}
+  #tab-interscambio .ix-selbar > b{width:100%;text-align:center;}
+  #tab-interscambio:has(.ix-selbar) .ix-lista{margin-bottom:150px;}
+}
+@media (prefers-reduced-motion:reduce){ #tab-interscambio .ix-selbar{animation:none;} }
+</style>
+<style id="mq-notifiche-401">
+.mq-nf-dir{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text2,var(--muted));cursor:pointer;white-space:nowrap;}
+.mq-nf-dir input{width:16px;height:16px;accent-color:#E8661E;}
 </style>
 </body>
 </html>
