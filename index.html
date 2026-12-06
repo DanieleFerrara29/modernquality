@@ -810,6 +810,22 @@ tr.new-row{animation:rowIn .2s ease backwards;}   /* 34.4: finita l'animazione l
 #tab-registro .reg-cons-dove{margin:2px 0 6px;font-size:12px;font-weight:500;color:var(--muted) !important;white-space:normal !important;overflow-wrap:anywhere;line-height:1.45;}
 </style>
 
+<style id="mq-vdl-css">
+/* 42.1 · colonna «Verbale DL» del Registro */
+#tab-registro .vdl{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;line-height:1.5;}
+#tab-registro .vdl[data-vdl]{cursor:pointer;}
+#tab-registro .vdl[data-vdl]:hover{filter:brightness(1.15);text-decoration:underline;}
+#tab-registro .vdl-manca{background:rgba(245,158,11,.16);color:#d18a06;}
+#tab-registro .vdl-bozza{background:rgba(59,130,246,.15);color:#3b82f6;}
+#tab-registro .vdl-icm,#tab-registro .vdl-dl{background:rgba(168,85,247,.15);color:#9b5de5;}
+#tab-registro .vdl-completo{background:rgba(48,164,108,.18);color:#2f9e64;}
+#tab-registro .vdl-attesa{background:transparent;color:var(--text-2,#8a8f98);}
+#tab-registro .vdl-err{background:rgba(229,72,77,.14);color:#e5484d;cursor:pointer;}
+#tab-registro .reg-serie{display:inline-block;font-size:12px;font-weight:800;margin-left:3px;cursor:help;}
+#tab-registro .reg-serie-salto{color:#d97706;}
+#tab-registro .reg-serie-doppio{color:#e5484d;}
+#tab-registro .vdl-lettera{background:rgba(120,120,130,.16);color:var(--text-2,#8a8f98);}
+</style>
 </head>
 <body>
 
@@ -15260,6 +15276,8 @@ setTool("erase");
     try{ renderTable(); renderForm(); }catch(_){}
   }
   window.RegApplyRole=applyViewerUI;
+  window.addEventListener('mq-verbali-dl', ()=>{ try{ renderBody(); }catch(_){} });   // 42.1
+  (function(){ const tb=$('reg-tbody'); if(!tb) return; const vai=ev=>{ const b=ev.target&&ev.target.closest&&ev.target.closest('.vdl[data-vdl],.vdl[data-riprova]'); if(!b) return; if(ev.type==='keydown'&&ev.key!=='Enter') return; ev.stopPropagation(); ev.preventDefault(); try{ if(b.dataset.riprova) window.MQInterscambio.verbali.aggiorna('tutto'); else window.MQInterscambio.verbali.apri(b.dataset.vdl); }catch(_){} }; tb.addEventListener('click', vai, true); tb.addEventListener('keydown', vai, true); })();
   function renderForm(){
     const viewer=isViewer();
     const disabled=(curLab==='__ALL__')||viewer;
@@ -15615,6 +15633,37 @@ setTool("erase");
     if(!s) return {v:'',empty:true};
     return {html:'<span class="reg-cell" title="'+esc(s)+'">'+esc(s)+'</span>'};
   }
+  // 42.1 · a che punto è il verbale nell'Interscambio con la DL (da ricevere, ricevuto, firme, lettera al laboratorio)
+  function vdlDi(e){ try{ if(!(e&&e.prelievo&&String(e.verbale||'').trim())) return null; const V=window.MQInterscambio&&window.MQInterscambio.verbali; return V?V.stato(e.verbale, e.data):null; }catch(_){ return null; } }
+  // 42.6 · protocollo e data delle lettere al laboratorio che comprendono il verbale (anche più di una)
+  function vdlLettere(e,campo){ const s=vdlDi(e); if(!s||!s.let||!s.let.length) return ''; return s.let.map(z=>campo==='p'?(z.p||'—'):(z.d?String(z.d).slice(8,10)+'/'+String(z.d).slice(5,7)+'/'+String(z.d).slice(0,4):'—')).join(' · '); }
+  // 42.6 · CONTROLLO DELLA SERIE: per ogni WBS (e serie CZ / MI…) i numeri dei verbali di TUTTO il registro, in ordine.
+  // Se prima di un verbale mancano dei numeri → «salto» (si dice quali); se lo stesso codice è su più righe → «doppio».
+  // I codici scritti fuori dallo schema WBS-CZ-00000 (es. prove ICM) non entrano nel controllo.
+  let _serieC={sig:'',m:null};
+  function serieMappa(){
+    const ent=(db&&db.entries)||[];
+    const sig=ent.length+'|'+ent.reduce((a,e)=>a+(e.prelievo?String(e.verbale||'').length:0),0)+'|'+(ent[0]&&ent[0].id)+'|'+(ent[ent.length-1]&&ent[ent.length-1].id)+'|'+ent.filter(e=>e.prelievo).map(e=>e.verbale).join(',').length;
+    if(_serieC.sig===sig&&_serieC.m) return _serieC.m;
+    const per={}, conta={}, m={};
+    ent.forEach(e=>{
+      if(!e.prelievo) return;
+      const t=String(e.verbale||'').toUpperCase().trim().replace(/[\s._]+/g,'-');
+      const x=t.match(/^([A-Z]{2}\d{2}[A-Z]?)-(CZ|MI\d{0,3})-(\d{1,6})$/); if(!x) return;
+      const s=x[1]+'-'+x[2], n=+x[3]; (per[s]=per[s]||{}); per[s][n]=x[3].length; conta[t]=(conta[t]||0)+(e.ripetuto?0:1);
+    });
+    Object.keys(per).forEach(s=>{
+      const nums=Object.keys(per[s]).map(Number).sort((a,b)=>a-b);
+      for(let i=1;i<nums.length;i++){
+        const a=nums[i-1], b=nums[i]; if(b-a<=1) continue;
+        const w=per[s][b]||5, pad=v=>String(v).padStart(w,'0');
+        m[s+'-'+pad(b)]={t:'salto', m:'Serie '+s+': prima di '+pad(b)+' manca'+(b-a>2?'no i verbali '+pad(a+1)+'–'+pad(b-1)+' ('+(b-a-1)+')':' il verbale '+pad(a+1))};
+      }
+    });
+    Object.keys(conta).forEach(t=>{ if(conta[t]>1) m[t]={t:'doppio', m:'Codice '+t+' usato su '+conta[t]+' righe'}; });
+    _serieC={sig,m}; return m;
+  }
+  function serieDi(e){ if(!e||!e.prelievo) return null; const t=String(e.verbale||'').toUpperCase().trim().replace(/[\s._]+/g,'-'); return serieMappa()[t]||null; }
   // Stesse colonne dell'Excel, nello stesso ordine.
   const COLS=[
     {key:'by',      label:'Compilato da', get:e=>cut(e.by)},
@@ -15638,27 +15687,33 @@ setTool("erase");
     {key:'massa',   label:'M.vol.',   get:e=>({v:tval(e,'massa')})},
     {key:'tempAmb', label:'T.amb °C', get:e=>({v:vir(e.tempAmb)})},
     {key:'tempCls', label:'T.CLS °C', get:e=>({v:vir(e.tempCls)})},
-    {key:'verbale', label:'Verbale',  get:e=>({html:(e.prelievo&&String(e.verbale||'').trim())?('<b>'+esc(e.verbale)+'</b>'):'', empty:!(e.prelievo&&String(e.verbale||'').trim())})},
+    {key:'verbale', label:'Verbale',  get:e=>{ const ok=e.prelievo&&String(e.verbale||'').trim(); if(!ok) return {html:'',empty:true}; const sr=serieDi(e); return {html:'<b'+(sr?' class="reg-serie-'+sr.t+'"':'')+'>'+esc(e.verbale)+'</b>'+(sr?' <span class="reg-serie reg-serie-'+sr.t+'" title="'+esc(sr.m)+'">⚠</span>':'')}; }},   // 42.6: ⚠ se la serie della WBS salta o il codice è doppio
     {key:'cubetti', label:'Cubetti',  get:e=>({v:e.cubetti})},
     {key:'sett',    label:'Settim.',  get:e=>({html:(isSettimanale(e)?'<span class="reg-badge">SÌ</span>':''), empty:!isSettimanale(e)})},
+    {key:'vdl',     label:'Verbale DL', get:e=>{ const s=vdlDi(e); return s?{html:'<span class="vdl vdl-'+s.k+'" title="'+esc(s.tip)+'"'+(s.id?' data-vdl="'+esc(s.id)+'" role="button" tabindex="0"':s.riprova?' data-riprova="1" role="button" tabindex="0"':'')+'>'+esc(s.t)+'</span>'}:{v:'',empty:true}; }},   // 42.1
+    {key:'vprot',   label:'Prot. lettera', get:e=>{ const t=vdlLettere(e,'p'); return t?{html:'<span class="reg-cell" title="'+esc(t)+'">'+esc(t)+'</span>'}:{v:'',empty:true}; }},   // 42.6
+    {key:'vdata',   label:'Data lettera',  get:e=>{ const t=vdlLettere(e,'d'); return t?{v:t}:{v:'',empty:true}; }},
     {key:'ripetuto',label:'Rip.',     get:e=>({html:(e.ripetuto?'<span class="reg-badge">RIP.</span>':''), empty:!e.ripetuto})},
     {key:'note',    label:'Note',     get:e=>{const n=e.note||''; return n?cut(n):{v:'',empty:true};}}
   ];
+  const _COLS0=COLS.map(c=>c.key);
   function loadColOrder(){
     try{
       const a=JSON.parse(localStorage.getItem(COLORDER_KEY)||'null');
       if(Array.isArray(a)){
         const byKey={}; COLS.forEach(c=>byKey[c.key]=c);
         const ordered=[]; a.forEach(k=>{ if(byKey[k]){ordered.push(byKey[k]); delete byKey[k];} });
-        Object.keys(byKey).forEach(k=>ordered.push(byKey[k]));
+        Object.keys(byKey).forEach(k=>{ const i0=_COLS0.indexOf(k), dopo=i0>0?ordered.findIndex(c=>c.key===_COLS0[i0-1]):-1; if(dopo>=0) ordered.splice(dopo+1,0,byKey[k]); else ordered.push(byKey[k]); });   // 42.1
         COLS.length=0; ordered.forEach(c=>COLS.push(c));
       }
     }catch(_){}
+    try{ const iv=COLS.findIndex(c=>c.key==='verbale'), ic=COLS.findIndex(c=>c.key==='cubetti');   // 42.6: Cubetti sempre subito dopo Verbale
+      if(iv>=0&&ic>=0&&ic!==iv+1){ const c=COLS.splice(ic,1)[0]; COLS.splice(COLS.findIndex(x=>x.key==='verbale')+1,0,c); } }catch(_){}
   }
   function saveColOrder(){ try{ localStorage.setItem(COLORDER_KEY, JSON.stringify(COLS.map(c=>c.key))); }catch(_){} }
   function resetColOrder(){ try{ localStorage.removeItem(COLORDER_KEY); }catch(_){} location.reload(); }
   // Su telefono la scheda mostra solo queste voci; le altre compaiono toccando "Dettagli".
-  const CHIAVE=new Set(['data','ddt','wbs','mix','verbale','cubetti']);
+  const CHIAVE=new Set(['data','ddt','wbs','mix','verbale','vdl','cubetti']);
   function cellHtml(label, r, key){
     const empty = (r.empty!=null) ? r.empty : (r.html!=null ? false : (r.v==null||r.v===''));
     const inner = (r.html!=null) ? r.html : esc(r.v);
@@ -15679,6 +15734,9 @@ setTool("erase");
       case 'mix':       return String(e.mix||'');
       case 'note':      return String(e.note||'');
       case 'verbale':   return String(e.verbale||'');
+      case 'vdl':       { const s=vdlDi(e); return s?s.t:''; }
+      case 'vprot':     return vdlLettere(e,'p');
+      case 'vdata':     return vdlLettere(e,'d');
       case 'ripetuto':  return e.ripetuto?'rip':'';
       case 'sett':      return isSettimanale(e)?'sì':'';
       case 'data':      return fmtIt(e.data);
@@ -16200,6 +16258,10 @@ setTool("erase");
     {h:'Verbale di prelievo',    w:18, get:e=>e.verbale||''},
     {h:'N° cubetti',             w:10, get:e=>xnum(e.cubetti)},
     {h:'Settimanale',            w:12, get:e=>isSettimanale(e)?'Sì':''},
+    {h:'Verbale DL',             w:16, get:e=>{ const s=vdlDi(e); return s&&s.k!=='attesa'&&s.k!=='err'?s.t:''; }},   // 42.1: a che punto è nell'Interscambio
+    {h:'Prot. lettera lab.',     w:34, get:e=>vdlLettere(e,'p')},                                                       // 42.6
+    {h:'Data lettera lab.',      w:14, get:e=>{ const s=vdlDi(e); if(!s||!s.let||!s.let.length) return ''; return s.let.length===1&&s.let[0].d?xdate(s.let[0].d):vdlLettere(e,'d'); }, date:true},
+    {h:'Controllo serie',        w:30, get:e=>{ const sr=serieDi(e); return sr?'⚠ '+sr.m:''; }},
     {h:'Consegna ICM 7 gg',      w:17, get:e=>xdate(e.cons7),  date:true, gruppo:true},
     {h:'Consegna ICM 28 gg',     w:18, get:e=>xdate(e.cons28), date:true, gruppo:true},
     {h:'Consegna DL 28 gg',      w:17, get:e=>xdate(e.consDl), date:true, gruppo:true},
@@ -17099,6 +17161,7 @@ setTool("erase");
     toast(list.length+' prove da programmare — file scaricato.');
   }
   async function exportRows(rows,fname){
+    try{ const V=window.MQInterscambio&&window.MQInterscambio.verbali; if(V&&V.pronto&&V.daLeggere&&V.daLeggere()){ toast('Leggo dall\'Interscambio lo stato dei verbali (colonna «Verbale DL»), un momento…'); const ok=await V.pronto(60000); if(!ok) toast('Colonna «Verbale DL» vuota: l\'Interscambio non ha risposto'+(V._vd.err?' ('+V._vd.err+')':'')+'. Riprova tra poco.'); } }catch(_){}   // 42.2
     if(window.MQLib){ await MQLib.serve(['xlsx','jszip']); await MQLib.serve(['exceljs']).catch(function(){}); }   // 34.0
     if(!rows.length){ toast('Nessun dato da esportare.'); return; }
     rows=sortForExport(rows);
@@ -17221,6 +17284,8 @@ setTool("erase");
             if(prel) cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE4F1DC'}};
           }
 
+          { const sr=serieDi(e); if(sr){ const bg=sr.t==='doppio'?'FFF4CCCC':'FFFAC090', fg=sr.t==='doppio'?'FF990000':'FF7A3B00';   // 42.6
+              ['Verbale di prelievo','Controllo serie'].forEach(h=>{ const j=EXPORT_COLS.findIndex(c=>c.h===h)+1; if(j>0){ const cc=r.getCell(j); cc.fill={type:'pattern',pattern:'solid',fgColor:{argb:bg}}; cc.font={size:11,bold:true,color:{argb:fg}}; if(h==='Controllo serie') cc.alignment={vertical:'middle',horizontal:'left',wrapText:false}; } }); } }
           if(prel && hasDprel(e)){ const j=EXPORT_COLS.findIndex(c=>c.h==='Data prelievo')+1;
             if(j>0){ const cc=r.getCell(j); cc.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFE699'}}; cc.font={size:11,bold:true,color:{argb:'FF7A4E00'}}; } }
           // Sulle sole celle delle date di maturazione: arancione = matura la settimana
@@ -17264,7 +17329,7 @@ setTool("erase");
         // ── Controllo DINAMICO della numerazione (formattazione condizionale) ──
         // Il testo del verbale diventa rosso da solo se modifichi una cella e crei un
         // doppione, oppure se salti un numero nella serie di quella WBS.
-        if(colVerb>0 && rows.length){
+        if(colVerb>0 && rows.length && rows.length>=((db&&db.entries&&db.entries.length)||0)){   // 42.6: con un solo laboratorio vale la colonna «Controllo serie»
           const L=(function(n){ let s=''; while(n>0){ const m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26);} return s; })(colVerb);
           const r1=RIGA_INT+1, r2=RIGA_INT+rows.length;
           const cella=`$${L}${r1}`;
@@ -17922,7 +17987,7 @@ setTool("erase");
 <script>
   /* ═══ NUMERO DI AGGIORNAMENTO DEL SITO ═══
      Per cambiarlo in futuro, modifica SOLO la riga qui sotto. */
-  window.APP_VERSION = 'Versione 42.0';
+  window.APP_VERSION = 'Versione 42.6';
   (function(){
     function apply(){ document.querySelectorAll('.app-ver').forEach(function(el){ el.textContent = window.APP_VERSION; }); }
     if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',apply);
@@ -22347,7 +22412,7 @@ Y3JpcHQ+CjwvYm9keT4KPC9odG1sPgo=</script>
     var corpo = Object.assign({}, dati || {}, { a: a, u: u.nome, p: u.pw }), k = chiaveSb();
     if (!corpo.sp) corpo.sp = spazio();   // 34.6: Direzione Lavori o Laboratori
     return fetch(url || DEF.server, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: k, Authorization: 'Bearer ' + k }, body: JSON.stringify(corpo) })
-      .catch(function(){ throw NonAttivo(); })
+      .catch(function(){ var e = NonAttivo(); e.rete = true; throw e; })   // 42.3: rete / funzione che non risponde
       .then(function(r){
         if (r.ok && binario) return r;
         return r.text().then(function(t){
@@ -22751,6 +22816,330 @@ Y3JpcHQ+CjwvYm9keT4KPC9odG1sPgo=</script>
     var giusta = (function(){ var v = ordinate(); return v.filter(function(x){ return x.mimeType !== CARTELLA && nvInfo(x); }).length + ':' + v.map(nvBadge).filter(Boolean).map(function(h){ return h.replace(/<[^>]+>/g, ''); }).join('|') + '#' + (nvQui().length ? '🆕 Nuovi (' + nvQui().length + ')' : ''); })();
     if (sempre ? vista !== giusta : st.voci.some(function(x){ return x.mimeType === CARTELLA ? nvInCartella(x.id) : nvInfo(x); })) disegna();
   }
+  /* 42.1 · REGISTRO ↔ INTERSCAMBIO: a che punto è il verbale di ogni prelievo (colonna «Verbale DL» del Registro).
+     Il file si riconosce dal codice nel nome (OP09-CZ-00059.pdf, anche con il punto o «_firmato»); le lettere al
+     laboratorio dal loro nome (…_Lettera Laboratorio Calcestruzzo_SL04_00113-00119, … Malta …).
+     Una lettura completa al giorno (documenti del flusso firme + cronologia di 90 giorni), poi solo le novità della
+     cronologia (poche righe, ogni 3 minuti col Registro aperto; 10 se fermo). Tutto in memoria del browser: il Registro
+     non aspetta mai l'Interscambio e senza Interscambio la colonna resta vuota. Niente da cambiare su Supabase. */
+  var VD = { f: null, tFull: 0, tEv: 0, inCorso: null, idx: null, lett: null, off: false, vuoto: false, chi: null, firma: '', err: '', errN: 0, prossimo: 0, parziale: '' };   // 42.2: err/prossimo = errore e prossimo tentativo
+  var VD_KEY = 'mq_vdl_v1', VD_GG = 90, VD_STATI = /^(bozza|icm|dl|completo)$/;
+  function vdCarica(){
+    var chi = nvChi();
+    if (VD.chi === chi) return;
+    VD.chi = chi; VD.f = null; VD.tFull = 0; VD.tEv = 0; VD.idx = null; VD.off = false; VD.firma = ''; VD.err = ''; VD.errN = 0; VD.prossimo = 0; VD.cond = null; VD.cUpd = ''; VD.cLetto = false; VD.fonte = '';
+    VD.srvOk = false; VD.srvNo = 0; VD.sh = '';
+    try { var y = JSON.parse(localStorage.getItem('mq_vdl_s') || 'null'); if (y && y.chi === chi && y.c && y.c.m) { VD.cond = y.c; VD.sh = y.h || ''; VD.srvOk = true; VD.tEv = y.t || 0; } } catch(e){}   // 42.5
+    try { var x = JSON.parse(localStorage.getItem(VD_KEY) || 'null'); if (x && x.chi === chi && x.f) { VD.f = x.f; VD.tFull = x.tFull || 0; VD.tEv = x.tEv || 0; VD.vuoto = !!x.vuoto; VD.firma = JSON.stringify(x.f); } } catch(e){}
+  }
+  function vdSalva(){ try { localStorage.setItem(VD_KEY, JSON.stringify({ chi: VD.chi, f: VD.f, tFull: VD.tFull, tEv: VD.tEv, vuoto: VD.vuoto })); } catch(e){} }
+  /* 42.4 · i codici nel nome, scritti come capita: OP09-CZ-00059 · OP09.CZ.00059 · OP09 CZ 59 · OP09CZ00059 · _firmato ·
+     più codici nello stesso file · un PDF con più verbali «VI10-CZ-00438-00439» (intervallo, al massimo 50) */
+  var VD_RE_COD = /([A-Z]{2}\d{2}[A-Z]?)[\s._-]*(CZ|MI\d{0,3})[\s._-]*0*(\d{1,6})(?:\s*[-_]\s*0*(\d{3,6}))?(?!\d)/g;
+  function vdCodici(s){
+    var t = String(s || '').toUpperCase().replace(/\.[A-Z0-9]{2,5}$/, ''), out = [], m;
+    VD_RE_COD.lastIndex = 0;
+    while ((m = VD_RE_COD.exec(t))) {
+      var a = +m[3], b = m[4] ? +m[4] : a; if (b < a || b - a > 50) b = a;
+      for (var k = a; k <= b; k++) out.push(m[1] + '|' + m[2] + '|' + k);
+    }
+    return out;
+  }
+  function vdCodice(s){ return vdCodici(s)[0] || ''; }
+  // lettere al laboratorio: «Lettera …» (non acciaio) poi una o più WBS, ognuna con numeri e intervalli (00113-00119, 00120, …)
+  function vdLettera(n){
+    var N = String(n || '').toUpperCase().replace(/\.[A-Z0-9]{2,5}$/, '');
+    if (!/LETTER/.test(N) || /ACCIAI|FERRO|BARRE/.test(N)) return null;
+    var fam = /MALT/.test(N) ? 'MI' : 'CZ', dopo = N.slice(N.indexOf('LETTER')), out = [];
+    var reW = /(?:^|[^A-Z0-9])([A-Z]{2}\d{2}[A-Z]?)(?=[^0-9]|$)/g, w, pos = [];
+    while ((w = reW.exec(dopo))) pos.push({ w: w[1], i: w.index + w[0].length });
+    pos.forEach(function(p, j){
+      var pezzo = dopo.slice(p.i, j + 1 < pos.length ? pos[j + 1].i - pos[j + 1].w.length : dopo.length).replace(/\b(CZ|MI\d{0,3})\b/g, ' ');
+      var reN = /0*(\d{3,6})(?:\s*[-–]\s*0*(\d{3,6}))?(?!\d)/g, x;
+      while ((x = reN.exec(pezzo))) {
+        var a = +x[1], b = x[2] ? +x[2] : a, lung = x[1].length;
+        if (lung === 4 && a >= 2020 && a <= 2039 && !x[2]) continue;   // un anno, non un verbale
+        if (b < a || b - a > 400) b = a;
+        out.push([p.w, fam, a, b]);
+      }
+    });
+    return out.length ? out : null;
+  }
+  function vdEvento(f, e, sp){
+    var id = e.file_id; if (!id) return;
+    var x = f[id], a = String(e.a || ''); sp = e.sp || sp || (x && x[3]) || 'dl';
+    switch (e.azione) {
+      case 'carica': case 'versione': f[id] = [e.file_nome || (x && x[0]) || '', VD_STATI.test(a) ? a : (x ? x[1] : 'bozza'), e.cartella_id || (x && x[2]) || '', sp]; break;
+      case 'stato': f[id] = [(x && x[0]) || e.file_nome || '', VD_STATI.test(a) ? a : (x ? x[1] : 'bozza'), e.cartella_id || (x && x[2]) || '', sp]; break;
+      case 'rinomina': if (x) x[0] = a || e.file_nome || x[0]; else f[id] = [a || e.file_nome || '', 'bozza', e.cartella_id || '', sp]; break;
+      case 'sposta': if (x) x[2] = e.cartella_id || x[2]; break;
+      case 'cestino': if (x) delete f[id]; else VD.tFull = 0; break;   // una cartella intera: alla prossima si rilegge tutto
+      case 'ripristina': case 'ripristino': VD.tFull = 0; break;
+    }
+  }
+  /* 42.3 · uguale per tutti: ICM, dopo ogni lettura, mette lo stato dei verbali (solo codici e stato, niente file)
+     nella riga «vdl:stati» di registro_config; i laboratori, che non vedono l'Interscambio della DL, leggono quella
+     (prima solo la data, i dati solo se sono cambiati). Se l'Interscambio non risponde, la usa anche ICM. */
+  var VD_SIGLA = { bozza: 'b', icm: 'i', dl: 'd', completo: 'c' }, VD_DASIGLA = { b: 'bozza', i: 'icm', d: 'dl', c: 'completo' };
+  function vdLab(){ return typeof isLab === 'function' && isLab(); }
+  function vdIndice(){
+    var idx = {}, lett = {}, rng = [], RANGO = { bozza: 1, dl: 2, icm: 2, completo: 3 };
+    if (VD.fonte === 'c') {
+      var C = VD.cond || {};
+      Object.keys(C.m || {}).forEach(function(k){ idx[k] = { s: VD_DASIGLA[C.m[k]] || 'bozza', id: '', c: '', n: '', sp: C.m[k] === 'r' ? 'lab' : 'dl' }; });
+      if (C.L && C.L.length) C.L.forEach(function(z){ (z[2] || []).forEach(function(k){ (lett[k] = lett[k] || []).push({ p: z[0] || '', d: z[1] || '', n: z[3] || '', nm: !!z[4] }); }); });   // 42.6: lette dentro (protocollo, data)
+      else (C.r || []).forEach(function(z){ if (z && z[3] >= z[2] && z[3] - z[2] <= 400) for (var k = +z[2]; k <= +z[3]; k++) (lett[z[0] + '|' + z[1] + '|' + k] = lett[z[0] + '|' + z[1] + '|' + k] || []).push({ p: '', d: '', n: 'lettera al laboratorio' }); });
+      VD.idx = idx; VD.lett = lett; VD.rng = C.r || []; return;
+    }
+    Object.keys(VD.f || {}).forEach(function(id){
+      var x = VD.f[id], n = String(x[0] || ''), N = n.toUpperCase();
+      var lt = vdLettera(n);
+      if (lt) { var dn = vdDataNome(n); lt.forEach(function(z){ for (var k = z[2]; k <= z[3]; k++) (lett[z[0] + '|' + z[1] + '|' + k] = lett[z[0] + '|' + z[1] + '|' + k] || []).push({ p: '', d: dn, n: n.replace(/\.pdf$/i, '') }); rng.push(z); }); return; }
+      if (/CORREGGERE/.test(N)) return;   // il PDF con le correzioni non è il verbale
+      var sp = x[3] || 'dl';
+      vdCodici(n).forEach(function(c){
+        var p = idx[c], r = (sp === 'dl' ? 10 : 0) + (RANGO[x[1]] || 0), rp = p ? (p.sp === 'dl' ? 10 : 0) + (RANGO[p.s] || 0) : -1;
+        if (r > rp) idx[c] = { s: sp === 'dl' ? x[1] : 'bozza', id: id, c: x[2], n: n, sp: sp };   // nello spazio dei laboratori: «ricevuto»
+      });
+    });
+    VD.idx = idx; VD.lett = lett; VD.rng = rng;
+  }
+  function vdDataNome(n){ var m = String(n || '').match(/^(\d{2}|\d{4})[.\-_](\d{2})[.\-_](\d{2})/); return m ? (m[1].length === 2 ? '20' + m[1] : m[1]) + '-' + m[2] + '-' + m[3] : ''; }   // 26.11.26_… → 2026-11-26
+  function vdIt(d){ var m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+  function vdPubblica(){   // ICM: lo stato per tutti (solo se è cambiato)
+    if (!(typeof isAdmin === 'function' && isAdmin()) || typeof sbFetch !== 'function' || !VD.f || VD.srvOk) return;
+    if (VD.fonte !== 'f') { VD.fonte = 'f'; VD.idx = null; }
+    if (!VD.idx) vdIndice();
+    var m = {}; Object.keys(VD.idx).forEach(function(k){ m[k] = VD_SIGLA[VD.idx[k].s] || 'b'; });
+    var dati = { v: 1, m: m, r: VD.rng || [], vuoto: !!VD.vuoto }, firma = JSON.stringify(dati);
+    try { if (!VD.pubFirma) VD.pubFirma = localStorage.getItem('mq_vdl_pub') || ''; } catch(e){}
+    if (firma === VD.pubFirma) return;
+    VD.pubFirma = firma; try { localStorage.setItem('mq_vdl_pub', firma); } catch(e){}
+    var ora = new Date().toISOString();
+    sbFetch('registro_config', { method: 'POST', headers: { 'Prefer': 'return=minimal,resolution=merge-duplicates' }, body: JSON.stringify({ id: 'vdl:stati', data: Object.assign({ il: ora, da: VD.chi }, dati), updated_at: ora }) })
+      .catch(function(){ VD.pubFirma = ''; try { localStorage.removeItem('mq_vdl_pub'); } catch(e){} });
+  }
+  function vdLeggiCondivisi(){   // laboratori (e ICM se l'Interscambio non risponde)
+    if (VD.cIn) return VD.cIn;
+    if (typeof sbFetch !== 'function') return null;
+    var q = 'registro_config?id=eq.' + encodeURIComponent('vdl:stati'), chi = VD.chi;
+    if (!VD.cond) { try { var x = JSON.parse(localStorage.getItem('mq_vdl_c') || 'null'); if (x && x.d && x.d.m) { VD.cond = x.d; VD.cUpd = x.u; VD.idx = null; } } catch(e){} }
+    VD.cIn = sbFetch(q + '&select=updated_at').then(function(r0){
+      var u = (r0 && r0[0] && r0[0].updated_at) ? String(r0[0].updated_at) : '';
+      if (!u || (u === VD.cUpd && VD.cond)) return;
+      return sbFetch(q + '&select=data,updated_at').then(function(rows){
+        var d = rows && rows[0] && rows[0].data;
+        if (chi === VD.chi && d && d.m) { VD.cond = d; VD.cUpd = u; VD.idx = null; try { localStorage.setItem('mq_vdl_c', JSON.stringify({ u: u, d: d })); } catch(e){} }
+      });
+    }).catch(function(){}).then(function(){
+      VD.cIn = null; VD.tEv = Date.now(); VD.cLetto = true;
+      try { window.dispatchEvent(new Event('mq-verbali-dl')); } catch(e){}
+    });
+    return VD.cIn;
+  }
+  var VD_TESTO = { manca: 'Da ricevere', bozza: 'Ricevuto', icm: 'Firmato ICM', dl: 'Firmato DL', completo: 'Firmato ICM+DL', lettera: 'Lettera inviata' };
+  function vdStato(codice, data){   // null = non si sa (colonna vuota)
+    vdCarica(); if (VD.off) return null;
+    var lab = vdLab(), fonte = VD.srvOk && VD.cond ? 'c' : !lab && VD.f ? 'f' : (lab || (VD.err && !VD.inCorso)) && VD.cond ? 'c' : '';
+    if (lab && !fonte) return VD.cLetto || !vdCodice(codice) ? null : { k: 'attesa', t: '…', tip: 'Leggo lo stato dei verbali…', id: '' };
+    if (fonte && VD.fonte !== fonte) { VD.fonte = fonte; VD.idx = null; }
+    if (!fonte) {   // 42.2: prima lettura in corso o non riuscita (si vede e si può riprovare)
+      if (!vdCodice(codice)) return null;
+      if (VD.err && !VD.inCorso) return { k: 'err', t: '⚠ non letto', tip: 'Non riesco a leggere l\'Interscambio: ' + VD.err + ' · clic per riprovare', id: '', riprova: 1 };
+      return { k: 'attesa', t: '…', tip: 'Leggo lo stato dei verbali dall\'Interscambio…' + (VD.lette ? ' (' + VD.lette + ' cartelle)' : ''), id: '' };
+    }
+    if (!VD.idx) vdIndice();
+    var k = vdCodice(codice); if (!k) return null;
+    var p = k.split('|'), x = VD.idx[k], l = VD.lett[p[0] + '|' + (p[1] === 'CZ' ? 'CZ' : 'MI') + '|' + p[2]];
+    if (x && !x.id && fonte === 'c' && VD.srvOk && !lab) x = Object.assign({}, x, { id: 'k:' + k });   // 42.5: il file si cerca al clic
+    if (l && l.length) {
+      var ls = l.slice().sort(function(a, b){ return String(a.d).localeCompare(String(b.d)); });
+      var tipL = ls.map(function(z){ return 'Lettera' + (z.p ? ' prot. ' + z.p : '') + (z.d ? ' del ' + vdIt(z.d) : '') + (z.nm ? ' ⚠ il nome del file non coincide con i verbali scritti dentro' : '') + (z.n && z.n !== 'lettera al laboratorio' ? ' («' + z.n + '»)' : ''); }).join(' · ');
+      return { k: 'lettera', t: VD_TESTO.lettera, tip: tipL, id: x ? x.id : '', c: x ? x.c : '', n: x ? x.n : '', let: ls };
+    }
+    if (x) {
+      var tip = { bozza: 'Il verbale è nell\'Interscambio: mancano le firme di ICM e DL', icm: 'Firmato da ICM: manca la firma della DL', dl: 'Firmato dalla DL: manca la firma di ICM', completo: 'Firmato da ICM e DL: manca solo la lettera al laboratorio' }[x.s] || '';
+      if (x.sp === 'lab') tip = 'Il verbale è nell\'Interscambio dei laboratori (non in quello della DL)';
+      return { k: x.s, t: VD_TESTO[x.s] || 'Ricevuto', tip: x.id ? tip + ' · ' + x.n + ' (clic: apri nell\'Interscambio)' : tip, id: x.id, c: x.c, n: x.n };
+    }
+    var d = Date.parse(String(data || '').slice(0, 10));
+    if ((fonte === 'c' ? !!(VD.cond && VD.cond.vuoto) : VD.vuoto) && !(Date.now() - d < VD_GG * 86400000)) return null;   // senza flusso firme si conoscono solo gli ultimi 90 giorni
+    return { k: 'manca', t: VD_TESTO.manca, tip: 'Il verbale non è ancora nell\'Interscambio con la DL', id: '', c: '' };
+  }
+  function vdRiep(da, fino, solo){ return srv('riepilogo', { sp: 'dl', da: new Date(da).toISOString(), fino: new Date(fino).toISOString(), soloEventi: solo ? 1 : 0 }); }
+  /* 42.3 · lettura completa = le cartelle dell'Interscambio DL una per una, con la stessa chiamata che si usa aprendo
+     una cartella («elenco»): leggera e sicura anche con tanti file. Si tengono solo i verbali e le lettere.
+     Ogni 6 ore (o a richiesta); in mezzo solo le novità della cronologia. */
+  var VD_RE_LETT = /LETTERA[\s_-]*LABORATORIO/;
+  function vdScansione(sp){
+    sp = sp || 'dl';
+    return srv('stato', { sp: sp }).then(function(r){
+      var root = r && r.root && r.root.id; if (!root) throw new Error('cartella principale dell\'Interscambio non trovata');
+      var f = {}, coda = [root], viste = {}, n = 0, err = 0, inVolo = 0, ultimoErr = null;
+      viste[root] = 1;
+      var una = function(id){
+        var tutti = [];
+        var pagine = 0, pag = function(tok){ return srv('elenco', tok ? { id: id, sp: sp, tok: tok } : { id: id, sp: sp }).then(function(j){ tutti = tutti.concat((j && j.files) || []); return j && j.nextPageToken && ++pagine < 200 ? pag(j.nextPageToken) : tutti; }); };
+        return pag('').then(function(files){
+          files.forEach(function(x){
+            if (!x || !x.id) return;
+            if (x.mimeType === CARTELLA) { if (!viste[x.id]) { viste[x.id] = 1; coda.push(x.id); } return; }
+            var nm = String(x.name || ''); if (!vdCodice(nm) && !vdLettera(nm)) return;
+            var ap = x.appProperties || {}, i = ap.mq_icm === '1', d = ap.mq_dl === '1';
+            f[x.id] = [nm, i && d ? 'completo' : i ? 'icm' : d ? 'dl' : 'bozza', id, sp];
+          });
+        }, function(e){ err++; ultimoErr = e; });
+      };
+      return new Promise(function(fatto, ko){
+        var lavora = function(){
+          if (err > 8 && err >= n) return ko(ultimoErr);
+          if (!coda.length || n >= 5000) { if (!inVolo) fatto(); return; }
+          var id = coda.shift(); n++; inVolo++; VD.lette = n;
+          una(id).then(function(){ inVolo--; lavora(); if (coda.length) lavora(); });
+        };
+        lavora(); lavora(); lavora(); lavora();
+      }).then(function(){
+        if (err && err >= n) throw (ultimoErr || new Error('nessuna cartella letta'));
+        return { f: f, n: n, err: err, e: ultimoErr };
+      });
+    });
+  }
+  /* 42.5 · INDICE SUL SERVER (funzione «verbali»): il server tiene l'elenco di tutti i verbali e le lettere e lo aggiorna con
+     le modifiche di Google Drive; il sito riceve solo «codice → stato» e, se non è cambiato niente, solo l'impronta
+     (meno di 200 byte). Uguale per ICM, DL e laboratori. Se la funzione non è ancora pubblicata si usa la lettura di prima. */
+  function urlVerbali(){ var u = String(DEF.server || ''); return /\/interscambio\/?$/.test(u) ? u.replace(/\/interscambio\/?$/, '/verbali') : ''; }
+  function vdHaDati(){ return !!((VD.srvOk && VD.cond) || VD.f || (vdLab() && VD.cLetto)); }
+  function vdAggiorna(forza){
+    vdCarica();
+    if (VD.inCorso) return VD.inCorso;
+    if (VD.off || !utenteSito() || !DEF.server) return null;
+    var u = urlVerbali();
+    if (!u || (VD.srvNo && Date.now() < VD.srvNo)) return vdAggiornaVecchio(forza);
+    var ora = Date.now(), chi = VD.chi;
+    if (!forza && VD.prossimo && ora < VD.prossimo) return null;
+    if (!forza && VD.srvOk && ora - VD.tEv < 20000) return null;
+    var avvisa = function(){ try { window.dispatchEvent(new Event('mq-verbali-dl')); } catch(e){} };
+    var questo = srv('verbali', { h: forza === 'tutto' ? '' : (VD.sh || '') }, false, u).then(function(r){
+      VD.inCorso = null;
+      if (chi !== nvChi()) return;
+      if (!r || !r.ok || !r.h) throw new Error('risposta non valida');
+      var cambia = !VD.srvOk || !r.uguale;
+      if (!r.uguale) { VD.cond = { m: r.m || {}, r: r.r || [], L: r.L || null, vuoto: false }; VD.sh = r.h; VD.idx = null; }
+      VD.srvOk = true; VD.fonte = ''; VD.tEv = Date.now(); VD.err = ''; VD.errN = 0; VD.prossimo = 0; VD.agg = r.agg || 0;
+      try { localStorage.setItem('mq_vdl_s', JSON.stringify({ chi: VD.chi, h: VD.sh, c: VD.cond, t: VD.tEv })); } catch(e){}
+      if (cambia) { VD.idx = null; avvisa(); }
+    }, function(e){
+      VD.inCorso = null;
+      if (!VD.srvOk && e && e.assente) { VD.srvNo = Date.now() + (e.rete ? 1800000 : 3600000); return vdAggiornaVecchio(forza); }   // funzione «verbali» non pubblicata: come prima
+      VD.err = e && e.rete ? 'l\'indice dei verbali non risponde (rete)' : String((e && e.message) || e || 'errore'); VD.errN++;
+      VD.prossimo = Date.now() + Math.min(600000, 30000 * Math.pow(2, VD.errN - 1));
+      try { console.warn('Verbale DL:', VD.err); } catch(_){}
+      avvisa();
+    });
+    VD.inCorso = questo; questo.then(function(){ if (VD.inCorso === questo) VD.inCorso = null; });
+    if (!vdHaDati()) avvisa();
+    return questo;
+  }
+  function vdAggiornaVecchio(forza){
+    vdCarica();
+    if (VD.inCorso) return VD.inCorso;
+    if (VD.off || !utenteSito() || !DEF.server) return null;
+    if (vdLab()) { if (!forza && VD.tEv && Date.now() - VD.tEv < 20000) return null; return vdLeggiCondivisi(); }   // i laboratori: stato condiviso da ICM
+    var ora = Date.now(), chi = VD.chi;
+    if (!forza && VD.prossimo && ora < VD.prossimo) return null;   // dopo un errore si aspetta un po'
+    var pieno = forza === 'tutto' || !VD.f || !VD.tFull || ora - VD.tFull > 6 * 3600000;
+    if (!pieno && !forza && ora - VD.tEv < 20000) return null;
+    var avvisa = function(){ try { window.dispatchEvent(new Event('mq-verbali-dl')); } catch(e){} };
+    var lavoro;
+    if (pieno) {
+      lavoro = vdScansione('dl').then(function(r){
+        if (!(typeof isAdmin === 'function' && isAdmin())) { VD.lab = false; return r; }
+        return vdScansione('lab').then(function(r2){ Object.keys(r2.f).forEach(function(k){ if (!r.f[k]) r.f[k] = r2.f[k]; }); VD.lab = true; return r; }, function(){ VD.lab = false; return r; });
+      }).then(function(r){
+        VD.vuoto = false; VD.tFull = ora; VD.incErr = 0;
+        VD.parziale = r.err ? r.err + ' cartelle non lette' + (r.e && r.e.message ? ' (' + r.e.message + ')' : '') : '';
+        return r.f;
+      });
+    } else {
+      var evLab = VD.lab ? srv('riepilogo', { sp: 'lab', da: new Date(VD.tEv - 120000).toISOString(), fino: new Date(ora + 60000).toISOString(), soloEventi: 1 }).then(function(r){ return (r && r.eventi) || []; }, function(){ return []; }) : Promise.resolve([]);
+      lavoro = Promise.all([vdRiep(VD.tEv - 120000, ora + 60000, true), evLab]).then(function(rr){
+        var r = rr[0], f = VD.f || {}, tPrima = VD.tFull;
+        (r && r.eventi || []).map(function(e){ return [e, 'dl']; }).concat(rr[1].map(function(e){ return [e, 'lab']; }))
+          .sort(function(a, b){ return String(a[0].quando) < String(b[0].quando) ? -1 : String(a[0].quando) > String(b[0].quando) ? 1 : 0; }).forEach(function(z){ vdEvento(f, z[0], z[1]); });
+        if (VD.tFull !== 0) VD.tFull = tPrima;
+        VD.incErr = 0;
+        return f;
+      }, function(e){
+        // le novità non arrivano: non si mostra niente di rosso (i dati ci sono), dopo 3 volte si rilegge tutto
+        VD.incErr = (VD.incErr || 0) + 1; if (VD.incErr >= 3) { VD.tFull = 0; VD.incErr = 0; }
+        VD.tEv = Date.now(); return VD.f;
+      });
+    }
+    VD.inCorso = lavoro.then(function(f){
+      VD.inCorso = null;
+      if (chi !== nvChi()) return;
+      VD.f = f; VD.tEv = Date.now(); VD.err = ''; VD.errN = 0; VD.prossimo = 0; vdSalva();
+      var firma = JSON.stringify(f);
+      if (firma !== VD.firma) { VD.firma = firma; VD.idx = null; avvisa(); }
+      try { vdPubblica(); } catch(e){}   // anche ai laboratori
+    }, function(e){
+      VD.inCorso = null;
+      if (e && e.assente && !e.rete) { VD.off = true; VD.idx = null; avvisa(); return; }   // Interscambio non attivo su questo sito
+      VD.err = e && e.rete ? (location.protocol === 'file:' ? 'il sito è aperto dal file sul PC: l\'Interscambio risponde solo dal sito pubblicato su GitHub' : 'l\'Interscambio non risponde (rete o funzione occupata)') : String((e && e.message) || e || 'errore'); VD.errN++;
+      VD.prossimo = Date.now() + Math.min(600000, 30000 * Math.pow(2, VD.errN - 1));   // 30 s, 1, 2, 4, 8, poi 10 minuti
+      try { console.warn('Verbale DL:', VD.err); } catch(_){}
+      if (!VD.f) { try { vdLeggiCondivisi(); } catch(_){} }   // intanto lo stato condiviso
+      avvisa();
+    });
+    var questo = VD.inCorso; questo.then(function(){ if (VD.inCorso === questo) VD.inCorso = null; });
+    avvisa();   // «…» mentre legge la prima volta
+    return questo;
+  }
+  function vdPronto(ms){   // 42.2: per l'Excel: aspetta la prima lettura (al massimo ms)
+    var t0 = Date.now(), forzato = false;
+    return new Promise(function(ok){
+      (function giro(){
+        vdCarica();
+        if (vdHaDati() || VD.off) return ok(true);
+        if (Date.now() - t0 > (ms || 20000)) return ok(false);
+        if (!VD.inCorso && !VD.cIn && utenteSito()) { try { vdAggiorna(forzato ? false : 'subito'); forzato = true; } catch(e){} }
+        if (forzato && !VD.inCorso && VD.err) return ok(false);   // ha risposto con un errore: non si insiste
+        setTimeout(giro, 250);
+      })();
+    });
+  }
+  function vdApri(id){   // dal Registro: apre il verbale nell'Interscambio (cartella e anteprima)
+    if (/^k:/.test(String(id))) {   // 42.5: dall'indice del server
+      var bt = document.querySelector('.tab-btn[onclick*="\'interscambio\'"]');
+      srv('verbali_trova', { k: String(id).slice(2) }, false, urlVerbali()).then(function(t){
+        return srv('percorso', { id: t.c, sp: t.sp || 'dl' }).then(function(r){
+          var via = (r && r.percorso) || []; if (!via.length) throw new Error('Cartella non disponibile.');
+          CP.gen++; cpNaviga(t.sp || 'dl', via, [t.id], t.id, { files: [{ nome: t.n }] });
+        });
+      }).catch(function(e){ avviso('Non riesco ad aprire il verbale: ' + ((e && e.message) || ''), 'error'); if (bt) bt.click(); });
+      return;
+    }
+    vdCarica(); if (!VD.idx) vdIndice();
+    var x = null; Object.keys(VD.idx || {}).forEach(function(k){ if (VD.idx[k].id === id) x = VD.idx[k]; });
+    var b = document.querySelector('.tab-btn[onclick*="\'interscambio\'"]');
+    if (!x || !x.c) { if (b) b.click(); return; }
+    var sp = x.sp || 'dl';
+    srv('percorso', { id: x.c, sp: sp }).then(function(r){
+      var via = (r && r.percorso) || []; if (!via.length) throw new Error('Cartella non disponibile.');
+      CP.gen++; cpNaviga(sp, via, [id], id, { files: [{ nome: x.n }] });
+    }).catch(function(e){ avviso('Non riesco ad aprire il verbale: ' + ((e && e.message) || ''), 'error'); if (b) b.click(); });
+  }
+  (function(){   // col Registro davanti: subito quando lo si apre, poi ogni 3 minuti (10 se nessuno tocca niente)
+    var tocco = Date.now(), prima = false;
+    ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function(ev){ document.addEventListener(ev, function(){ tocco = Date.now(); }, { passive: true, capture: true }); });
+    setInterval(function(){
+      var tab = document.getElementById('tab-registro'), attiva = !!(tab && tab.classList.contains('active')) && document.visibilityState !== 'hidden';
+      var ora = Date.now(), ogni = ora - tocco > 600000 ? 600000 : 180000;
+      if (attiva && (!prima || !VD.tEv || ora - VD.tEv > ogni)) { try { vdAggiorna(!prima && !VD.prossimo ? 'subito' : false); } catch(e){} }
+      else if (!attiva && !vdHaDati() && !VD.off && !(vdLab() && VD.tEv) && document.visibilityState !== 'hidden' && typeof isAdmin === 'function' && utenteSito()) { try { vdAggiorna(false); } catch(e){} }   // 42.2: prima lettura anche dalle altre sezioni
+      prima = attiva;
+    }, 3000);
+  })();
   function scheda(f, riusa){
     try { if (f && f.id) nvSegna([f.id]); } catch(e){}   // 40.6: aperto = visto
     var box = riusa || document.createElement('div'); box.className = 'ix-modale ix-sch-mod'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'File ' + f.name);
@@ -25619,7 +26008,7 @@ Y3JpcHQ+CjwvYm9keT4KPC9odG1sPgo=</script>
       });
     });
   }
-  window.MQInterscambio = { consegna: consegnaVerbale, apri: avvia, utente: utente, mostra: mostra, novita: novitaHome, _st: st, _caricaVoci: caricaVoci, email: EMAIL ? emailApi : null, campanella: { conta: cpConta, apri: cpApri, chiudi: cpChiudi, _cp: CP } };
+  window.MQInterscambio = { verbali: { stato: vdStato, aggiorna: vdAggiorna, apri: vdApri, pronto: vdPronto, daLeggere: function(){ vdCarica(); return !vdHaDati() && !VD.off; }, _vd: VD }, consegna: consegnaVerbale, apri: avvia, utente: utente, mostra: mostra, novita: novitaHome, _st: st, _caricaVoci: caricaVoci, email: EMAIL ? emailApi : null, campanella: { conta: cpConta, apri: cpApri, chiudi: cpChiudi, _cp: CP } };
   try { cpAvvia(); } catch(e){ console.warn('campanella', e); }   // 34.7
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', avvia); else avvia();
 })();
