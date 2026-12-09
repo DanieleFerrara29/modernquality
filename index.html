@@ -13938,9 +13938,9 @@ setTool("erase");
       const sig=merged.map(e=>e.id+':'+(e.updated_at||'')).sort().join('|')+'#'+cfgSig;
       if(sig!==lastSig){
         lastSig=sig; db.entries=merged; save();
-        renderLabs(); refreshCombos(); renderTable(); if(!editId) renderForm();
+        renderLabs(); refreshCombos(); window._mqRbMorbido=true; renderTable(); if(!editId) renderForm();
         updateReportVisibility(); reportRefreshIfOpen();
-      } else if(cfgChanged){ save(); renderLabs(); refreshCombos(); renderTable(); if(!editId) renderForm(); reportRefreshIfOpen(); }
+      } else if(cfgChanged){ save(); renderLabs(); refreshCombos(); window._mqRbMorbido=true; renderTable(); if(!editId) renderForm(); reportRefreshIfOpen(); }
       setStatus('ok');
       if(Date.now()-_dbSizeAt>10*60000){ _dbSizeAt=Date.now(); updateDbSize(); }   // 41.4: ogni 10 minuti
     }catch(e){ console.warn('cloudSync',e); setStatus('offline'); }
@@ -15330,10 +15330,11 @@ setTool("erase");
   }
   window.RegApplyRole=applyViewerUI;
   let _vdlT=0, _vdlSporco=false;   // 42.7
-  function vdlRidisegna(){
+  function vdlRidisegna(ev){
+    if(ev&&ev.detail&&ev.detail.barra&&!_vdlSporco){ try{ vdlBarra(); }catch(_){} return; }   // 43.8: cambia solo la barra in alto
     _vdlSporco=true; if(_vdlT) return;
     _vdlT=setTimeout(()=>{ _vdlT=0; const tab=$('tab-registro'); if(!tab||!tab.classList.contains('active')||document.visibilityState==='hidden') return;   // si ridisegna quando si torna
-      const fai=()=>{ if(!_vdlSporco) return; _vdlSporco=false; try{ renderBody(); vdlBarra(); }catch(_){} };
+      const fai=()=>{ if(!_vdlSporco) return; _vdlSporco=false; try{ window._mqRbMorbido=true; renderBody(); vdlBarra(); }catch(_){} };
       if(window.requestIdleCallback) requestIdleCallback(fai,{timeout:1200}); else fai(); }, 350);
   }
   window.addEventListener('mq-verbali-dl', vdlRidisegna);
@@ -16112,8 +16113,12 @@ setTool("erase");
       hnd.addEventListener('click',ev=>ev.stopPropagation());
     });
   }
+  let _theadFirma='';
   function renderThead(){
     const tr=$('reg-thead-row'); if(!tr)return;
+    const firma=JSON.stringify([COLS.map(c=>c.key+':'+c.label),sortKey,sortDir,colWidths,COLS.map(c=>!!(colFilters[c.key]&&colFilters[c.key].length))]);   // 43.8
+    if(firma===_theadFirma && tr.children.length){ applyColHide(); return; }
+    _theadFirma=firma;
     tr.innerHTML=COLS.map(c=>{
       const ar=(sortKey===c.key)?('<span class="reg-sort-ar">'+(sortDir>0?'▲':'▼')+'</span>'):'';
       const w=colWidths[c.key];
@@ -16288,6 +16293,7 @@ setTool("erase");
     const filtered=(rowsTutte.length!==allRows.length);
     $('reg-count').innerHTML=(curLab==='__ALL__'?'Database completo: ':(esc(curLab)+': '))+'<b>'+rowsTutte.length+'</b> registrazioni'+(filtered?(' <span style="color:var(--muted);">(filtrate su '+allRows.length+')</span>'):'');
     if(!rowsTutte.length){
+      tb._mq=null;
       tb.innerHTML='<tr><td colspan="'+(COLS.length+1)+'" class="reg-empty">'+(allRows.length?'Nessuna riga per i filtri scelti.':'Nessuna registrazione. Compila il modulo qui sopra e premi «Salva riga».')+'</td></tr>';
       return;
     }
@@ -16298,32 +16304,69 @@ setTool("erase");
       tds+= isViewer() ? ('<td class="reg-actions-cell">'+piu+'</td>')
         : ('<td class="reg-actions-cell">'+piu+'<button class="reg-del reg-edit" data-edit="'+esc(e.id)+'" title="Modifica questa riga">✎<span class="reg-btn-txt"> Modifica</span></button>'+
         '<button class="reg-del" data-del="'+esc(e.id)+'" title="Elimina questa riga">✕<span class="reg-btn-txt"> Elimina</span></button></td>');
-      return '<tr class="'+(e.ripetuto?'rip':'')+'">'+tds+'</tr>';
+      return '<tr data-id="'+esc(e.id)+'" class="'+(e.ripetuto?'rip':'')+'">'+tds+'</tr>';
     };
+    // 43.8 · AGGIORNAMENTO SUL POSTO: se la tabella è già tutta disegnata, si sostituiscono solo le righe cambiate,
+    // si aggiungono le nuove e si tolgono le sparite. Niente ridisegno completo: la tabella sta ferma dov'è.
+    const colFirma=COLS.map(c=>c.key).join(',')+'|'+(isViewer()?1:0);
+    const prec=tb._mq, morbido=!!window._mqRbMorbido; window._mqRbMorbido=false;   // solo per gli aggiornamenti in sottofondo
+    if(morbido && prec && prec.completo && prec.col===colFirma){
+      const nodi=new Map(); Array.from(tb.rows).forEach(tr=>{ if(tr.dataset&&tr.dataset.id) nodi.set(tr.dataset.id,tr); });
+      let nuoveN=0, tenute=0; const htmls=rows.map(e=>{ const h=rigaHtml(e), tr=nodi.get(String(e.id)); if(!tr||tr._h!==h) nuoveN++; else tenute++; return h; });
+      if(nuoveN<=300 && nodi.size-tenute<=300){
+        ++_rbGen;
+        const nuove=[]; let cur=tb.firstChild;
+        rows.forEach((e,i)=>{
+          let tr=nodi.get(String(e.id));
+          if(tr) nodi.delete(String(e.id));
+          if(!tr||tr._h!==htmls[i]){
+            const t=document.createElement('tbody'); t.innerHTML=htmls[i]; const n=t.firstElementChild; n._h=htmls[i];
+            if(tr&&tr.classList.contains('reg-open')){ n.classList.add('reg-open'); const b=n.querySelector('[data-more]'); if(b) b.innerHTML='▴<span class="reg-btn-txt"> Dettagli</span>'; }
+            if(tr){ if(cur===tr) cur=tr.nextSibling; tr.remove(); }
+            tr=n; nuove.push(n);
+          }
+          if(tr===cur) cur=cur.nextSibling; else tb.insertBefore(tr,cur);
+        });
+        while(cur){ const x=cur.nextSibling; cur.remove(); cur=x; }
+        if(nuove.length){ agganciaRighe(tb,nuove); larghezzeRighe(nuove); }
+        tb._mq={completo:true,col:colFirma}; piede();
+        try{ window.dispatchEvent(new Event('mq-registro-disegnato')); }catch(_){}
+        return;
+      }
+    }
     // 43.2 · tabella a blocchi: con tante righe si disegnano subito le prime, le altre a pezzi
     // (un blocco per volta, tra un blocco e l'altro la pagina resta libera: niente blocchi nell'uso)
     const gen=++_rbGen;
     const PRIMO=rows.length>RB_SOGLIA?RB_BLOCCO:rows.length;
-    tb.innerHTML=rows.slice(0,PRIMO).map(rigaHtml).join('');
+    const hPrima=!!(prec&&prec.completo);   // 43.8: ridisegno di una tabella già piena: lo spazio delle righe che arrivano resta, la tabella non si accorcia
+    tb._mq={completo:false,col:colFirma};
+    const h0=rows.slice(0,PRIMO).map(rigaHtml);
+    tb.innerHTML=h0.join('');
+    h0.forEach((h,k)=>{ if(tb.rows[k]) tb.rows[k]._h=h; });
     agganciaRighe(tb, Array.from(tb.rows));
     if(PRIMO<rows.length){
       const car=document.createElement('tr'); car.className='reg-caric';
-      car.innerHTML='<td colspan="'+(COLS.length+1)+'" class="reg-empty" style="padding:10px;">⏳ Carico le altre righe… ('+PRIMO+' di '+rows.length+')</td>';
+      car.innerHTML='<td colspan="'+(COLS.length+1)+'" class="reg-empty" style="padding:10px;vertical-align:top;">⏳ Carico le altre righe… ('+PRIMO+' di '+rows.length+')</td>';
       tb.appendChild(car);
-      let i=PRIMO;
+      const hRiga=hPrima?Math.max(1,(tb.offsetHeight-car.offsetHeight)/PRIMO):0;   // misurata una volta sola
+      const riempi=()=>{ if(!hPrima) return; const resto=hRiga*(rows.length-i); car.firstChild.style.height=(resto>40?Math.round(resto):40)+'px'; };
+      let i=PRIMO; riempi();
       const passo=()=>{
         if(gen!==_rbGen||!car.isConnected) return;   // la tabella è stata ridisegnata nel frattempo
         const fine=Math.min(rows.length,i+RB_BLOCCO);
-        car.insertAdjacentHTML('beforebegin', rows.slice(i,fine).map(rigaHtml).join(''));
+        const hs=rows.slice(i,fine).map(rigaHtml);
+        car.insertAdjacentHTML('beforebegin', hs.join(''));
         const nuove=Array.from(tb.rows).slice(i,fine);
+        nuove.forEach((tr,k)=>{ tr._h=hs[k]; });
         agganciaRighe(tb, nuove); larghezzeRighe(nuove);
         i=fine;
-        if(i<rows.length){ car.firstChild.textContent='⏳ Carico le altre righe… ('+i+' di '+rows.length+')'; setTimeout(passo,0); }
-        else { car.remove(); try{ window.dispatchEvent(new Event('mq-registro-disegnato')); }catch(_){} }
+        if(i<rows.length){ car.firstChild.textContent='⏳ Carico le altre righe… ('+i+' di '+rows.length+')'; riempi(); setTimeout(passo,0); }
+        else { car.remove(); tb._mq={completo:true,col:colFirma}; try{ window.dispatchEvent(new Event('mq-registro-disegnato')); }catch(_){} }
       };
       setTimeout(passo,0);
-    }
-    if(limita){
+    } else tb._mq={completo:true,col:colFirma};
+    piede();
+    function piede(){ if(!limita) return;   // 43.8: «Mostra altre» del telefono, anche dopo l'aggiornamento sul posto
       const restanti=rowsTutte.length-_limiteMobile;
       const tr=document.createElement('tr'); tr.className='reg-loadmore';
       tr.innerHTML='<td class="reg-loadmore-cell" colspan="'+(COLS.length+1)+'" style="text-align:center;padding:14px 0;">'
@@ -18258,7 +18301,7 @@ setTool("erase");
 <script>
   /* ═══ NUMERO DI AGGIORNAMENTO DEL SITO ═══
      Per cambiarlo in futuro, modifica SOLO la riga qui sotto. */
-  window.APP_VERSION = 'Versione 43.7';
+  window.APP_VERSION = 'Versione 43.8';
   (function(){
     function apply(){ document.querySelectorAll('.app-ver').forEach(function(el){ el.textContent = window.APP_VERSION; }); }
     if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',apply);
@@ -23310,7 +23353,8 @@ Y3JpcHQ+CjwvYm9keT4KPC9odG1sPgo=</script>
       if (!r.uguale) { VD.cond = { m: r.m || {}, r: r.r || [], L: r.L || null, vuoto: false }; VD.sh = r.h; VD.idx = null; }
       VD.srvOk = true; VD.fonte = ''; VD.tEv = Date.now(); VD.err = ''; VD.errN = 0; VD.prossimo = 0; VD.agg = r.agg || 0;
       VD.info = { n: r.n || 0, nl: r.nl || 0, dl: r.dl || 0, agg: r.agg || 0, t: Date.now() };   // 42.7: per la barra «letto tutto»
-      if (r.uguale && VD.memoInfo !== JSON.stringify(VD.info)) { VD.memoInfo = JSON.stringify(VD.info); avvisa(); }
+      var memo = JSON.stringify([VD.info.n, VD.info.nl, VD.info.dl, VD.info.agg]);   // 43.8: senza l'ora del controllo
+      if (r.uguale && VD.memoInfo !== memo) { VD.memoInfo = memo; if (!cambia) { try { window.dispatchEvent(new CustomEvent('mq-verbali-dl', { detail: { barra: true } })); } catch(e){} } }
       try { localStorage.setItem('mq_vdl_s', JSON.stringify({ chi: VD.chi, h: VD.sh, c: VD.cond, t: VD.tEv })); } catch(e){}
       if (cambia) { VD.idx = null; avvisa(); }
     }, function(e){
