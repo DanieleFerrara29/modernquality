@@ -4167,6 +4167,12 @@ td.cell.selected{position:relative;z-index:3;}
 .ix-selbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--card2);border:1px solid var(--border2);}
 .ix-selbar b{margin-right:4px;}
 .ix-lista.fl .ix-riga{grid-template-columns:30px minmax(0,1fr) auto auto auto;}
+@media (min-width:761px){   /* 43.9 · colonne uguali per tutte le righe */
+  .ix-lista.sc.al:not(.fl) .ix-riga{grid-template-columns:30px minmax(0,1fr) var(--ix-wm) var(--ix-wa);}
+  .ix-lista.fl.al .ix-riga{grid-template-columns:30px minmax(0,1fr) var(--ix-ws) var(--ix-wm) var(--ix-wa);}
+  .ix-lista.al .ix-meta{overflow:hidden;text-overflow:ellipsis;}
+  .ix-lista.al .ix-act{justify-content:flex-end;}
+}
 .ix-riga.sel{background:color-mix(in srgb,var(--accent) 9%,transparent);}
 .ix-chk{display:grid;place-items:center;width:30px;min-height:36px;cursor:pointer;}
 .ix-chk input,.ix-intest input{width:18px;height:18px;accent-color:var(--accent);cursor:pointer;}
@@ -18301,7 +18307,7 @@ setTool("erase");
 <script>
   /* ═══ NUMERO DI AGGIORNAMENTO DEL SITO ═══
      Per cambiarlo in futuro, modifica SOLO la riga qui sotto. */
-  window.APP_VERSION = 'Versione 43.8';
+  window.APP_VERSION = 'Versione 43.9';
   (function(){
     function apply(){ document.querySelectorAll('.app-ver').forEach(function(el){ el.textContent = window.APP_VERSION; }); }
     if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',apply);
@@ -25168,7 +25174,19 @@ Y3JpcHQ+CjwvYm9keT4KPC9odG1sPgo=</script>
      dagli altri nelle cartelle che si vedono (ICM vede i due spazi). Aprendola le novità diventano «viste» — su tutti i
      dispositivi: il segno sta su Google Drive (cartella tecnica), non su Supabase. Toccando una novità si apre la
      cartella e, se è un file, la sua scheda. Si aggiorna da sola ogni 3 minuti (solo con il sito in primo piano). */
-  var CP_GG = 14;   // 39.7: le notifiche delle ultime 2 settimane
+  var CP_GG = 14;   // 39.7: le notifiche delle ultime 2 settimane (resta per il verde «nuovo» dei file)
+  // 43.9 · PERIODO DELLE NOTIFICHE a scelta (si ricorda su questo dispositivo): da lunedì di questa settimana fino a 3 settimane prima
+  var CP_PER = ['Questa settimana', 'Fino alla settimana scorsa', 'Fino a 2 settimane fa', 'Fino a 3 settimane fa'], CP_PER_K = 'mq_cp_periodo';
+  function cpPer(){ try { var v = localStorage.getItem(CP_PER_K); if (v !== null && /^[0-3]$/.test(v)) return +v; } catch(e){} return 2; }
+  function cpLimite(p){ var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7 - 7 * (p == null ? cpPer() : p)); return d.toISOString(); }
+  function cpGiorniPer(p){ return Math.min(30, Math.max(CP_GG, Math.ceil((Date.now() - Date.parse(cpLimite(p))) / 86400000) + 1)); }
+  function cpNelPeriodo(ev){ var lim = cpLimite(); return (ev || []).filter(function(e){ return String(e.quando || '') >= lim; }); }
+  function cpPerMetti(p){
+    try { localStorage.setItem(CP_PER_K, String(p)); } catch(e){}
+    CP.sel = {};
+    if (CP.evTutti && cpGiorniPer(p) <= (CP.giorniLetti || 0)) { CP.ev = cpNelPeriodo(CP.evTutti); cpDisegna(); }
+    else cpCarica();
+  }
   var CP = { sel: {}, el: null, pan: null, n: 0, ev: [], vis: [], visto: '', spazi: [], giorni: CP_GG, troppi: false, vecchia: false, aperta: false, inCorso: false, ultimo: 0, chi: '', filtro: 'tutte', errore: '', avviata: false, gen: 0 };
   var CP_OGNI = 180000;              // ogni 3 minuti
   var CP_GRUPPO = 15 * 60000;        // stessa persona, stessa cosa, stessa cartella, a meno di 15 minuti: una sola novità
@@ -25224,11 +25242,11 @@ Y3JpcHQ+CjwvYm9keT4KPC9odG1sPgo=</script>
   function cpConta(){
     if (CP.inCorso || !CP.el || CP.el.hidden || !cpPuo()) return;
     var gen = CP.gen; CP.inCorso = true; CP.ultimo = Date.now();
-    srv('campanella', { conta: 1, sp: 'dl', giorni: CP_GG }).then(function(r){
+    srv('campanella', { conta: 1, sp: 'dl', giorni: cpGiorniPer() }).then(function(r){
       if (gen !== CP.gen) return;
       CP.vecchia = false; CP.errore = ''; CP.visto = r.visto || ''; CP.spazi = r.spazi || [];
       var prima = CP.n;
-      CP.n = cpGruppi(cpRecenti(r.eventi), CP.visto).filter(function(g){ return g.nuova; }).length;
+      CP.n = cpGruppi(cpNelPeriodo(r.eventi), CP.visto).filter(function(g){ return g.nuova; }).length;
       try { if (nvMetti(cpRecenti(r.eventi))) nvRidisegna(); } catch(e){}   // 40.6
       if (CP.el.hidden && cpPuo()) cpMostra(true);
       cpBadge(prima);
@@ -25360,10 +25378,14 @@ Y3JpcHQ+CjwvYm9keT4KPC9odG1sPgo=</script>
   function cpPannello(){
     if (CP.pan && document.body.contains(CP.pan)) return CP.pan;
     var p = document.createElement('div'); p.id = 'mq-notifiche'; p.className = 'mq-nf'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Notifiche dell\'Interscambio'); p.hidden = true; p.tabIndex = -1;
-    p.innerHTML = '<div class="mq-nf-h"><div class="mq-nf-tt"><b>Notifiche</b><span class="mq-nf-sub"></span></div><button type="button" class="mq-nf-x" aria-label="Chiudi le notifiche">✕</button></div>'
+    p.innerHTML = '<div class="mq-nf-h"><div class="mq-nf-tt"><b>Notifiche</b><span class="mq-nf-sub"></span>'
+      + '<select class="mq-nf-per" aria-label="Fino a quando vedere le notifiche">' + CP_PER.map(function(x, i){ return '<option value="' + i + '">' + x + '</option>'; }).join('') + '</select></div>'
+      + '<button type="button" class="mq-nf-x" aria-label="Chiudi le notifiche">✕</button></div>'
       + '<div class="mq-nf-f" role="group" aria-label="Quali novità"></div><div class="mq-nf-l" aria-live="polite"></div><div class="mq-nf-sel" hidden></div>';
     document.body.appendChild(p);
     p.querySelector('.mq-nf-x').onclick = function(){ cpChiudi(true); };
+    var per = p.querySelector('.mq-nf-per'); per.value = String(cpPer());
+    per.onchange = function(){ cpPerMetti(+per.value); };
     CP.pan = p; return p;
   }
   function cpPosiziona(){
@@ -25372,13 +25394,14 @@ Y3JpcHQ+CjwvYm9keT4KPC9odG1sPgo=</script>
     var top = Math.max(8, Math.round(Math.max(r.bottom, hb ? hb.bottom : 0) + 6));
     if (top > innerHeight * 0.5) top = 8;   // intestazione fuori vista: il pannello parte dall'alto
     if (innerWidth <= 640) { p.style.left = '8px'; p.style.right = '8px'; p.style.width = 'auto'; }
-    else { p.style.left = 'auto'; p.style.right = Math.max(12, Math.round(innerWidth - r.right)) + 'px'; p.style.width = Math.min(440, innerWidth - 24) + 'px'; }
+    else { p.style.left = 'auto'; p.style.right = Math.max(12, Math.round(innerWidth - r.right)) + 'px'; p.style.width = Math.min(480, innerWidth - 24) + 'px'; }
     p.style.top = top + 'px'; p.style.maxHeight = Math.max(240, innerHeight - top - 12) + 'px';
   }
   function cpDisegna(modo){
     var p = CP.pan; if (!p) return;
     var f = p.querySelector('.mq-nf-f'), l = p.querySelector('.mq-nf-l');
-    p.querySelector('.mq-nf-sub').textContent = 'Interscambio · ultime 2 settimane';
+    p.querySelector('.mq-nf-sub').textContent = 'Interscambio';
+    var per = p.querySelector('.mq-nf-per'); if (per && per.value !== String(cpPer())) per.value = String(cpPer());
     if (modo) {
       f.innerHTML = ''; var sb0 = p.querySelector('.mq-nf-sel'); if (sb0) sb0.hidden = true;
       l.innerHTML = modo === 'carico' ? '<div class="mq-nf-vuoto">Carico le novità…</div>'
@@ -25398,8 +25421,9 @@ Y3JpcHQ+CjwvYm9keT4KPC9odG1sPgo=</script>
     CP.vis = vis;
     if (!vis.length) {
       var sb1 = p.querySelector('.mq-nf-sel'); if (sb1) sb1.hidden = true;
-      l.innerHTML = '<div class="mq-nf-vuoto">' + (gruppi.length ? 'Nessuna novità di questo tipo nelle ultime 2 settimane.'
-        : 'Nessuna novità nelle ultime 2 settimane.<small>Qui compaiono i file caricati, le note, le firme e le altre modifiche fatte dagli altri nelle cartelle che vedi.</small>') + '</div>';
+      var quando0 = ['questa settimana', 'da lunedì della settimana scorsa', 'nelle ultime 3 settimane', 'nelle ultime 4 settimane'][cpPer()];
+      l.innerHTML = '<div class="mq-nf-vuoto">' + (gruppi.length ? 'Nessuna novità di questo tipo ' + quando0 + '.'
+        : 'Nessuna novità ' + quando0 + '.<small>Qui compaiono i file caricati, le note, le firme e le altre modifiche fatte dagli altri nelle cartelle che vedi.</small>') + '</div>';
       return;
     }
     var h = '', giorno = '';
@@ -25414,10 +25438,11 @@ Y3JpcHQ+CjwvYm9keT4KPC9odG1sPgo=</script>
     var gen = CP.gen;
     cpDisegna('carico');
     if (CP.vecchia) { cpDisegna('vecchia'); return; }
-    srv('campanella', { segna: 1, sp: 'dl', giorni: CP_GG }).then(function(r){
+    var gg = cpGiorniPer();
+    srv('campanella', { segna: 1, sp: 'dl', giorni: gg }).then(function(r){
       if (gen !== CP.gen) return;
-      CP.ev = cpRecenti(r.eventi); CP.visto = r.visto || ''; CP.spazi = r.spazi || []; CP.giorni = CP_GG; CP.troppi = !!r.troppi; CP.errore = '';
-      try { nvMetti(CP.ev); } catch(e){}   // 40.6
+      CP.evTutti = r.eventi || []; CP.giorniLetti = gg; CP.ev = cpNelPeriodo(CP.evTutti); CP.visto = r.visto || ''; CP.spazi = r.spazi || []; CP.giorni = gg; CP.troppi = !!r.troppi; CP.errore = '';
+      try { nvMetti(cpRecenti(CP.evTutti)); } catch(e){}   // 40.6 (il verde dei file: sempre 2 settimane)
       CP.n = 0; cpBadge(); CP.ultimo = Date.now();
       if (CP.aperta) cpDisegna();
     }).catch(function(e){
@@ -26069,7 +26094,23 @@ Y3JpcHQ+CjwvYm9keT4KPC9odG1sPgo=</script>
       disegnaCoda();
     }
     collegaEventi();
+    ixAllinea();
   }
+  // 43.9 · le righe sono griglie separate: ogni colonna prendeva la larghezza del suo testo e le righe non erano allineate.
+  // Si misura la colonna più larga (stato, data/autore, pulsanti) e la si usa per tutte le righe della cartella.
+  function ixAllinea(){
+    var L = document.getElementById('ix-lista'); if (!L) return;
+    L.classList.remove('al');
+    if (window.matchMedia && window.matchMedia('(max-width:760px)').matches) return;   // telefono: righe a schede
+    var rr = L.querySelectorAll('.ix-riga'); if (rr.length < 2) return;
+    var mx = function(sel){ var m = 0; for (var i = 0; i < rr.length; i++) { var e = rr[i].querySelector(sel); if (e) { var w = Math.max(e.scrollWidth, e.getBoundingClientRect().width); if (w > m) m = w; } } return Math.ceil(m) + 1; };
+    L.style.setProperty('--ix-ws', mx(':scope > .ix-stato') + 'px');
+    L.style.setProperty('--ix-wm', Math.min(mx(':scope > .ix-meta'), 460) + 'px');
+    L.style.setProperty('--ix-wa', mx(':scope > .ix-act') + 'px');
+    L.classList.add('al');
+  }
+  try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ try { ixAllinea(); } catch(e){} }); } catch(e){}
+  window.addEventListener('resize', function(){ clearTimeout(ixAllinea._t); ixAllinea._t = setTimeout(function(){ try { ixAllinea(); } catch(e){} }, 200); });
   function collegaEventi(){
     var b;
     if ((b = $('ix-collega'))) b.onclick = collega;
@@ -30586,10 +30627,13 @@ html body button.mq-em-cella:focus-visible{outline:2px solid #FF965A;outline-off
 .mq-nf-sub{font-size:12.5px;color:var(--muted);}
 .mq-nf-x{flex:0 0 auto;width:40px;height:40px;border-radius:10px;border:1px solid var(--border2);background:none;color:var(--text);font-size:15px;cursor:pointer;}
 .mq-nf-x:hover{background:var(--card2);}
-.mq-nf-f{display:flex;gap:6px;padding:10px 12px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--border);}
+.mq-nf-f{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px;border-bottom:1px solid var(--border);}   /* 43.9: vanno a capo, non si schiacciano */
+.mq-nf-h,.mq-nf-sel{flex:0 0 auto;}
+.mq-nf-per{margin-top:4px;max-width:100%;min-height:30px;padding:0 8px;border-radius:8px;border:1px solid var(--border2);background:var(--field);color:var(--text);font:600 12.5px var(--ui);cursor:pointer;}
+.mq-nf-per:focus-visible{outline:2px solid #FF965A;outline-offset:2px;}
 .mq-nf-f:empty{display:none;}
 .mq-nf-f::-webkit-scrollbar{display:none;}
-.mq-nf-ch{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--border2);background:var(--field);color:var(--text2);font:600 13px var(--ui);cursor:pointer;white-space:nowrap;}
+.mq-nf-ch{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--border2);background:var(--field);color:var(--text2);font:600 13px var(--ui);cursor:pointer;white-space:nowrap;}
 .mq-nf-ch span{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:700;}
 .mq-nf-ch.on{background:#E8661E;border-color:#E8661E;color:#FFFFFF;}
 .mq-nf-ch.on span{color:#FFE3D2;}
